@@ -59,8 +59,9 @@ const subheadStyle = { fontSize: '11px', fontWeight: 700, textTransform: 'upperc
 // rather than as a card of its own.
 // The COI's own share (or the mothership's, paid in its place) is in the same
 // picker (IAG 2026-11-25, `edit_coi_share`): its percent is of the Available
-// Revenue Pool, and what is taken off stays with IAG — the team's shares are not
-// recalculated. `onChanged` reloads the payment, whose Payout figures it moves.
+// Revenue Pool, and the Net Profit Pool follows it (Brittany, 2026-11-30): the
+// team's shares are recalculated at their rates, except any set by hand.
+// `onChanged` reloads the payment, whose Payout figures it moves.
 const COI_PICK = 'coi'
 
 export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'the COI', bare = false, onChanged }) {
@@ -158,7 +159,7 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
         <>
           {coi && coi.edited_at && (
             <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: '0 0 12px' }}>
-              <strong style={{ color: 'var(--wig-ink)' }}>{coi.name}'s share</strong> is ${money(coi.amount)} ({coi.pct}% of the ${money(coi.pool)} pool). Edited by {coi.edited_by} {shortDate(coi.edited_at)}{coi.original_amount != null ? ` (was ${coi.original_pct}% · $${money(coi.original_amount)})` : ''}: {coi.edit_reason}. The team's shares below were not changed.
+              <strong style={{ color: 'var(--wig-ink)' }}>{coi.name}'s share</strong> is ${money(coi.amount)} ({coi.pct}% of the ${money(coi.pool)} pool). Edited by {coi.edited_by} {shortDate(coi.edited_at)}{coi.original_amount != null ? ` (was ${coi.original_pct}% · $${money(coi.original_amount)})` : ''}: {coi.edit_reason}. The Net Profit Pool and the team's shares below follow it, except any set by hand.
             </p>
           )}
           <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: '0 0 12px' }}>
@@ -229,7 +230,7 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
           {editing && (
             <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--wig-border-soft)', display: 'grid', gap: '14px', maxWidth: '520px' }}>
               <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: 0 }}>
-                For a one-off case on this payment only. A share can be changed until it is paid (by Stripe or a recorded check) or put on a payroll report. Setting it to 0 means nothing is paid; what is taken off stays with IAG, and changing {shareOwner}'s share does not change the team's.
+                For a one-off case on this payment only. A share can be changed until it is paid (by Stripe or a recorded check) or put on a payroll report. Setting it to 0 means nothing is paid. Changing {shareOwner}'s share moves the Net Profit Pool, and the team's shares are recalculated at their rates, except any set by hand. What is taken off a team member's share stays with IAG.
               </p>
               <div>
                 <label style={labelStyle}>Share</label>
