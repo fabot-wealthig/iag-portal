@@ -343,7 +343,7 @@ goes up. (Built first on 2026-11-30 with what came off staying with IAG; changed
   (those set by hand included) may not pass the new NPP.
 - **Order of writes:** no transaction spans the rows, so whichever side goes DOWN is written first (COI raised: team
   shares, then the COI; COI lowered: the COI, then team shares). A lost race undoes what was written and answers 409,
-  and if an undo itself loses, what is left can only total LESS than the pool (logged `UNDO ... FAILED`).
+  and if an undo itself loses, what is left can only total LESS than the pool (logged `UNDO ... FAILED`; GOTCHA #64).
 - **$0** writes `Not Due` at once (and marks the held / failed / check-due / follow-up bells read); an amount above $0 on a
   `Not Due` share puts `rev_paid` back to null, and the sweep pays it on its pay date like any owed share.
 - **History:** the first edit copies the cleared figure to `coi_share_original_amount` / `_pct`; every edit overwrites

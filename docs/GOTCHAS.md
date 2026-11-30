@@ -1128,3 +1128,11 @@ question, and bring its answer back. Migrations still go through its `apply_migr
 
 `load_notifications` is polled by every open tab, so adding a column to its select and deploying before the migration breaks the
 bell for everyone at once. **Fix:** migration first, always, even for a nullable column (116 before v134).
+
+## #64 — A money edit that spans rows has no transaction: write the side that goes DOWN first
+
+`edit_coi_share` (v143) changes the COI's share on `client_payments` AND every team share on `payment_team_shares`, and the
+edge function has no transaction across them. A payout can claim a row between two writes. **Fix:** each write is
+conditional on the state and amount just read, and the side that goes DOWN is written first (COI raised: team shares,
+then the COI; COI lowered: the COI, then the team), so a failure midway, even of the undo, leaves the total UNDER the pool
+— money stays with IAG, never paid twice. Any future edit that moves money between parties should do the same.

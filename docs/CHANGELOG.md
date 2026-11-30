@@ -10,7 +10,8 @@ is updated, so the hub only ever holds current state.
 
 ## 2026-11-30 — Edit a COI's share; DDP's statement reads 12.5% of the contribution
 
-Backend (version stamped at deploy), migration 117, frontend `TeamSharesCard.jsx`.
+Backend v141 (the edit and the statement), v142 (Progress's retained share), v143 (the Net Profit Pool follows), migration 117,
+frontend `TeamSharesCard.jsx`.
 
 - **Why:** Brittany, 2026-11-25. The team share edit (2026-11-19) did not cover the COI, which IAG needs for one-off
   cases; Jake had read the original request as the team's shares only. And DDP's statement should say 12.5% of the
@@ -21,8 +22,18 @@ Backend (version stamped at deploy), migration 117, frontend `TeamSharesCard.jsx
   team share is recalculated at its rate, except one set by hand; any team share already paid or reported refuses the
   edit. The COI transfer claim and Record check now match the amount they read. A mothership line
   whose rule is a percent of the contribution shows that percent and the contribution (`utils/payout-statements.ts`).
-- **Also:** Innovative Group's and DDP's payout firms set by Jake in the portal, their setup emails drafted for IAG to send.
-- **Tested:** owed (Jake's run).
+- **First built (v141), then changed (v143):** what came off a COI's share first stayed with IAG, the team's shares
+  untouched, while IAG was asked; Brittany answered the same day that nothing stays with IAG — discharged from the hub's
+  OWED-from-IAG list. Hand-set team shares kept, and a paid or reported team share refusing the edit, are Jake's calls.
+- **Writes without a transaction:** whichever side goes DOWN is written first, so a failure midway can only leave the
+  total under the pool (GOTCHA #64).
+- **Also:** Innovative Group's and DDP's payout firms set by Jake in the portal; their setup emails sent by IAG 2026-11-30
+  (discharged from OWED). Brittany also asked to paste their wire fraud-prevention notice into the wire instructions — it
+  fits the free-text box, no change needed; still OWED from IAG with the December 1 date.
+- **Tested (sandbox, v141–v143, in Jake's signed-in session):** DDP's share edited, refused over the ceiling, paid at
+  the edited figure, its statement at 12.5% of contribution; a COI share to $0 (Not Due) and back to 20%, paid; the NPP
+  and team shares following down and up, a hand-set share kept, the over-pool refusal, F5. Smoke PASSED on v143. The
+  rest is a hub OWED line (*COI share edit UNTESTED*).
 
 ## 2026-11-25 — Inter-company transfers say implementation fee split
 

@@ -77,7 +77,7 @@ on MDCD, and nothing on the Implementation Fee (its excluded list). Every other 
   with the contribution under the amount received (IAG, 2026-11-25), worked out as share ÷ `contribution_amount`.
 - **Payout firms set (2026-11-30, by Jake in the portal):** Innovative Group → "The Innovative Group"
   (lamar@theinnovativegrp.com), DDP → "The Due Diligence Project" (asonkin@vfohub.com), both live; setup emails
-  drafted in admin@'s Drafts for IAG to send. Leg F chases the mothership's firm; stuck items, Payouts and the payment name the mothership.
+  drafted in admin@'s Drafts and sent by IAG on 2026-11-30. Leg F chases the mothership's firm; stuck items, Payouts and the payment name the mothership.
 - **COI owed elsewhere:** on a strategy with no entry, these COIs are on the ladder as before.
 
 ## The path
