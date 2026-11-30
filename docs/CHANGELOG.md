@@ -8,6 +8,21 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-11-30 — Edit a COI's share; DDP's statement reads 12.5% of the contribution
+
+Backend (version stamped at deploy), migration 117, frontend `TeamSharesCard.jsx`.
+
+- **Why:** Brittany, 2026-11-25. The team share edit (2026-11-19) did not cover the COI, which IAG needs for one-off
+  cases; Jake had read the original request as the team's shares only. And DDP's statement should say 12.5% of the
+  contribution, not 83.333% of the pool (same dollars).
+- **What:** `edit_coi_share` (superadmin) edits the COI's share, or the mothership's paid in its place, from the same
+  **Edit a share** picker, until it is sent; $0 is Not Due at once, an amount back above $0 is owed again. What comes off
+  stays with IAG and the team's shares are not recalculated (IAG asked whether it should go back to the Net Profit
+  Pool; not answered yet). The COI transfer claim and Record check now match the amount they read. A mothership line
+  whose rule is a percent of the contribution shows that percent and the contribution (`utils/payout-statements.ts`).
+- **Also:** Innovative Group's and DDP's payout firms set by Jake in the portal, their setup emails drafted for IAG to send.
+- **Tested:** owed (Jake's run).
+
 ## 2026-11-25 — Inter-company transfers say implementation fee split
 
 Backend v140 (wording only), no migration; VFO's side changed in the same chat.

@@ -286,8 +286,9 @@ member, refunds voiding the share.
 ## Editing a share (built 2026-11-19, migration 109, backend v125)
 
 IAG, 2026-11-19: one-off cases, e.g. a client who works with an advisor but no implementation specialist, so the IS
-share is zeroed. Jake: every team member's share is editable however they want; the COI's share is not (it stays at
-the COI's level). Every payment still REQUIRES an IS: pick one, then zero the share once the payment clears.
+share is zeroed. Jake: every team member's share is editable however they want. The COI's share was NOT editable
+until 2026-11-25 (IAG asked for it then; below, *Editing the COI's share*). Every payment still REQUIRES an IS: pick
+one, then zero the share once the payment clears.
 
 - **Action:** `edit_team_share` (SUPERADMIN — `superadminOnly` in dispatch and its own 403; `actions/team/edit-share.ts`).
   Body: `share_id`, a new `rate_pct` (0–100, of the share's `base_amount`) OR `amount` ($0 up to the base), and a
@@ -313,6 +314,35 @@ the COI's level). Every payment still REQUIRES an IS: pick one, then zero the sh
 - **Tested** (Jake, 2026-11-19, a sandbox Cost Segregation receipt): reason required, IS to 0%, IS Team Lead to $0, IS
   back to $100 (1.667%, original kept), the over-pool refusal, F5. **Untested:** any LIVE share — "Edited to $0" and
   back to owed, the lock once reported or paid, the Stripe claim missing on a changed amount.
+- **The cap since 2026-11-25:** the team's total may not pass the smaller of the stamped NPP and the pool less the COI's
+  share AS IT STANDS, so a COI share edited UP leaves the team less room.
+
+## Editing the COI's share (built 2026-11-30, migration 117)
+
+IAG (Brittany, 2026-11-25): the same edit for the COI's share — or the MOTHERSHIP's, when it is paid in the COI's place
+(`flows/coi-connect-setup.md` *Motherships paid directly*). Jake chose, pending IAG's answer: what is taken off STAYS WITH
+IAG; the Net Profit Pool and the team's shares are NOT recalculated.
+
+- **Action:** `edit_coi_share` (SUPERADMIN — `superadminOnly` and its own 403; `actions/team/edit-coi-share.ts`, the rule
+  in `utils/coi-share-edit.ts`). Body: `payment_id`, a new `rate_pct` (0–100, of the AVAILABLE REVENUE POOL) OR
+  `amount`, and a `reason` (≤ 500). Writes `coi_share_amount` / `coi_share_pct`; answers the `load_payment_team_shares`
+  shape, which now carries `coi_share` (name, kind `coi`|`mothership`, pool, amount, pct, `editable` / `block`, the edit).
+- **When:** cleared, not refunded, not Path A (`coi_paid_via_ert`), no live `staff_coi` share (that COI is paid with team
+  pay), and `rev_paid` null (before the pay date), Awaiting Payout Account, Failed, Check Due or Not Due. Sent shares
+  (`processing` / `succeeded`) and Via ERT / Via Team / Kept by IAG / Paid Outside are refused (409).
+- **The ceiling:** the pool less the team's shares (staff COI aside, sandbox voids counted), since they are not recalculated.
+- **$0** writes `Not Due` at once (and marks the held / failed / check-due / follow-up bells read); an amount above $0 on a
+  `Not Due` share puts `rev_paid` back to null, and the sweep pays it on its pay date like any owed share.
+- **History:** the first edit copies the cleared figure to `coi_share_original_amount` / `_pct`; every edit overwrites
+  `coi_share_edited_at` / `_by` / `_edit_reason` (migration 117). The card shows a line above the team table, and "IAG
+  keeps" is worked off the pool less the COI's share as it stands.
+- **Races:** the update is conditional on `rev_paid` AND `coi_share_amount` as read. The COI transfer claim
+  (`revenue-share.ts`) and Record check (`record-check.ts`) now also match the amount they read, so an edit between a
+  read and its write makes the payout skip ("claimed by another run" / 409) and the next run sends the new figure.
+- **Statements** read `coi_share_amount`, so they state the edited figure.
+- **Card:** the same **Edit a share** (`TeamSharesCard.jsx`): the COI or mothership is the first option, "Percent of the
+  Available Revenue Pool"; saving reloads the payment (`onChanged`) so the Payout figures move.
+- **Untested** until Jake's run.
 
 ## Not built yet
 
