@@ -826,7 +826,9 @@ returns before this step, so nothing unsent is ever filed.
     `coi_paid_via_ert`. The last is a boolean rather than a figure and it rides with the figures on
     purpose: `computeWaterfall` returns it, the whole object is spread into this one update, and
     a stamped waterfall is never recomputed — so which PATH a payment settled by has to be written
-    down beside the numbers it produced, or nothing downstream could tell the two apart. Losing that claim
+    down beside the numbers it produced, or nothing downstream could tell the two apart. The ONE later
+    writer is a superadmin's `edit_coi_share` (2026-11-30), which rewrites `coi_share_pct`, `coi_share_amount`
+    and `net_profit_pool` together (`flows/internal-team-share.md` *Editing the COI's share*). Losing that claim
     means another delivery stamped first, so the row is RE-READ rather than overwritten. **Every
     later run reuses the stamped numbers and never recomputes.** That is the whole design: a COI's
     level moves and a strategy's rules are editable, so a retry that re-snapshotted would pay a share

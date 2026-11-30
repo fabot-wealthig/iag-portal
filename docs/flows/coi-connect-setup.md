@@ -73,7 +73,11 @@ on MDCD, and nothing on the Implementation Fee (its excluded list). Every other 
   `revenue-share.ts`, `record_check_payment` refuses, a staff COI gets no `staff_coi` share, and COI Overview's
   total leaves the share out. A hold on the COI still holds the payment. The team shares come off what is left.
 - **Statement:** one per mothership per mode, To the payout firm's billing email, naming each client's COI; the
-  COIs get none. Leg F chases the mothership's firm; stuck items, Payouts and the payment name the mothership.
+  COIs get none (IAG confirmed, 2026-11-25). A `contribution_pct` entry (DDP on MDCD) reads "12.5% of contribution"
+  with the contribution under the amount received (IAG, 2026-11-25), worked out as share ÷ `contribution_amount`.
+- **Payout firms set (2026-11-30, by Jake in the portal):** Innovative Group → "The Innovative Group"
+  (lamar@theinnovativegrp.com), DDP → "The Due Diligence Project" (asonkin@vfohub.com), both live; setup emails
+  drafted in admin@'s Drafts and sent by IAG on 2026-11-30. Leg F chases the mothership's firm; stuck items, Payouts and the payment name the mothership.
 - **COI owed elsewhere:** on a strategy with no entry, these COIs are on the ladder as before.
 
 ## The path

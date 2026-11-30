@@ -286,8 +286,9 @@ member, refunds voiding the share.
 ## Editing a share (built 2026-11-19, migration 109, backend v125)
 
 IAG, 2026-11-19: one-off cases, e.g. a client who works with an advisor but no implementation specialist, so the IS
-share is zeroed. Jake: every team member's share is editable however they want; the COI's share is not (it stays at
-the COI's level). Every payment still REQUIRES an IS: pick one, then zero the share once the payment clears.
+share is zeroed. Jake: every team member's share is editable however they want. The COI's share was NOT editable
+until 2026-11-25 (IAG asked for it then; below, *Editing the COI's share*). Every payment still REQUIRES an IS: pick
+one, then zero the share once the payment clears.
 
 - **Action:** `edit_team_share` (SUPERADMIN — `superadminOnly` in dispatch and its own 403; `actions/team/edit-share.ts`).
   Body: `share_id`, a new `rate_pct` (0–100, of the share's `base_amount`) OR `amount` ($0 up to the base), and a
@@ -313,6 +314,60 @@ the COI's level). Every payment still REQUIRES an IS: pick one, then zero the sh
 - **Tested** (Jake, 2026-11-19, a sandbox Cost Segregation receipt): reason required, IS to 0%, IS Team Lead to $0, IS
   back to $100 (1.667%, original kept), the over-pool refusal, F5. **Untested:** any LIVE share — "Edited to $0" and
   back to owed, the lock once reported or paid, the Stripe claim missing on a changed amount.
+- **The cap since 2026-11-25:** the team's total may not pass the smaller of the stamped NPP and the pool less the COI's
+  share AS IT STANDS. Since 2026-11-30 a COI edit moves the stamped NPP too, so the two are the same figure.
+
+## Editing the COI's share (built 2026-11-30, migration 117)
+
+IAG (Brittany, 2026-11-25): the same edit for the COI's share — or the MOTHERSHIP's, when it is paid in the COI's place
+(`flows/coi-connect-setup.md` *Motherships paid directly*). **The Net Profit Pool follows** (Brittany, 2026-11-30:
+"Nothing will need to stay with IAG"): the edit writes `net_profit_pool` = pool − the new share, and every team share
+is recalculated at its own `rate_pct` off it (`base_amount` = the new NPP) — up when the COI's goes down, down when it
+goes up. (Built first on 2026-11-30 with what came off staying with IAG; changed the same day on her answer.)
+
+- **Action:** `edit_coi_share` (SUPERADMIN — `superadminOnly` and its own 403; `actions/team/edit-coi-share.ts`, the rule
+  in `utils/coi-share-edit.ts`). Body: `payment_id`, a new `rate_pct` (0–100, of the AVAILABLE REVENUE POOL) OR
+  `amount`, and a `reason` (≤ 500). Writes `coi_share_amount` / `coi_share_pct`; answers the `load_payment_team_shares`
+  shape, which now carries `coi_share` (name, kind `coi`|`mothership`, pool, amount, pct, `editable` / `block`, the edit).
+- **When:** cleared, not refunded, not Path A (`coi_paid_via_ert`), no live `staff_coi` share (that COI is paid with team
+  pay), and `rev_paid` null (before the pay date), Awaiting Payout Account, Failed, Check Due or Not Due. Sent shares
+  (`processing` / `succeeded`) and Via ERT / Via Team / Kept by IAG / Paid Outside are refused (409).
+- **Which team shares follow:** any not `staff_coi`, never edited by hand (`edited_at` null), and `owed` / `held` /
+  `failed`, or `void` "sandbox payment" (stays void, figure shown as live) or "coi share". A share edited by hand
+  (`edit_team_share`) STAYS as set (Jake, 2026-11-30). One that comes to $0 is voided "coi share"; a later edit that gives
+  it an amount puts it back to `owed` (then re-reads `refund_status`, as `edit_team_share` does).
+- **Refused** while ANY team share is `processing` / `paid` / `reported` — it can no longer follow (Jake, 2026-11-30;
+  `coiTeamBlock` in `utils/coi-share-edit.ts`, read by the edit and by the card so it is not offered) — and while
+  `team_shares_at` is null (the team's shares not yet written).
+- **The ceiling:** the share may not pass the Available Revenue Pool, and the team's shares after the recalculation
+  (those set by hand included) may not pass the new NPP.
+- **Order of writes:** no transaction spans the rows, so whichever side goes DOWN is written first (COI raised: team
+  shares, then the COI; COI lowered: the COI, then team shares). A lost race undoes what was written and answers 409,
+  and if an undo itself loses, what is left can only total LESS than the pool (logged `UNDO ... FAILED`; GOTCHA #64).
+- **$0** writes `Not Due` at once (and marks the held / failed / check-due / follow-up bells read); an amount above $0 on a
+  `Not Due` share puts `rev_paid` back to null, and the sweep pays it on its pay date like any owed share.
+- **History:** the first edit copies the cleared figure to `coi_share_original_amount` / `_pct`; every edit overwrites
+  `coi_share_edited_at` / `_by` / `_edit_reason` (migration 117). The NPP as cleared is the pool less
+  `coi_share_original_amount`. The card shows a line above the team table, and "IAG keeps" is worked off the pool less
+  the COI's share as it stands.
+- **Races:** the update is conditional on `rev_paid` AND `coi_share_amount` as read. The COI transfer claim
+  (`revenue-share.ts`) and Record check (`record-check.ts`) now also match the amount they read, so an edit between a
+  read and its write makes the payout skip ("claimed by another run" / 409) and the next run sends the new figure.
+- **Statements** read `coi_share_amount`, so they state the edited figure.
+- **Card:** the same **Edit a share** (`TeamSharesCard.jsx`): the COI or mothership is the first option, "Percent of the
+  Available Revenue Pool"; saving reloads the payment (`onChanged`) so the Payout figures move.
+- **Progress:** the "Internal team share retained" step shows the pool less the COI's share as it stands
+  (`netProfitStep`, `utils/payment-steps.ts`), so the total still equals what was received after an edit.
+- **Tested** (2026-11-30, sandbox, backend v141 + v142): a DDP MDCD receipt — the mothership first in the picker, the
+  ceiling refusal, $12,000 and back to $12,500 (original kept), F5, Pay now at the edited figure, gone from the picker
+  once paid, the statement reading "12.5% of contribution"; a Cost Segregation COI — $0 to Not Due, 20% owed again,
+  Pay now $2,000, its statement at L3 · 20%. That was before the NPP followed. **The NPP following** (2026-11-30,
+  sandbox, backend v143, a $10,000 Cost Segregation receipt, COI 40% · $4,000, NPP $6,000, team $750 / $150 / $30):
+  COI to 20% → NPP $8,000, team $1,000 / $200 / $40; the IS Team Lead set by hand to $25; COI to 50% → NPP $5,000,
+  team $625 / $125, the hand-set $25 unchanged; 100% refused ("$25.00, more than the Net Profit Pool of $0.00"); F5,
+  Progress total $10,000. A hand-set share keeps its old `base_amount`, so its rate reads against the NPP it was set
+  on (0.313% of $8,000). **Untested:** anything LIVE, a Check Due share, the claim's amount guard actually tripping (a
+  race), a staff COI's refusal, a paid or reported team share's refusal, the undo path.
 
 ## Not built yet
 
