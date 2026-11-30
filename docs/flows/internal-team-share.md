@@ -361,9 +361,13 @@ goes up. (Built first on 2026-11-30 with what came off staying with IAG; changed
 - **Tested** (2026-11-30, sandbox, backend v141 + v142): a DDP MDCD receipt — the mothership first in the picker, the
   ceiling refusal, $12,000 and back to $12,500 (original kept), F5, Pay now at the edited figure, gone from the picker
   once paid, the statement reading "12.5% of contribution"; a Cost Segregation COI — $0 to Not Due, 20% owed again,
-  Pay now $2,000, its statement at L3 · 20%. That was before the NPP followed. **Untested:** the NPP and team shares
-  following (backend v143), anything LIVE, a Check Due share, the claim's amount guard actually tripping (a race), a
-  staff COI's refusal, a paid team share's refusal, the undo path.
+  Pay now $2,000, its statement at L3 · 20%. That was before the NPP followed. **The NPP following** (2026-11-30,
+  sandbox, backend v143, a $10,000 Cost Segregation receipt, COI 40% · $4,000, NPP $6,000, team $750 / $150 / $30):
+  COI to 20% → NPP $8,000, team $1,000 / $200 / $40; the IS Team Lead set by hand to $25; COI to 50% → NPP $5,000,
+  team $625 / $125, the hand-set $25 unchanged; 100% refused ("$25.00, more than the Net Profit Pool of $0.00"); F5,
+  Progress total $10,000. A hand-set share keeps its old `base_amount`, so its rate reads against the NPP it was set
+  on (0.313% of $8,000). **Untested:** anything LIVE, a Check Due share, the claim's amount guard actually tripping (a
+  race), a staff COI's refusal, a paid or reported team share's refusal, the undo path.
 
 ## Not built yet
 
