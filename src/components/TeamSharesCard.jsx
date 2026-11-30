@@ -57,7 +57,13 @@ const subheadStyle = { fontSize: '11px', fontWeight: 700, textTransform: 'upperc
 // shares change.
 // `bare`: drawn inside the Payout card (PaymentDetail.jsx) under a sub-heading,
 // rather than as a card of its own.
-export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'the COI', bare = false }) {
+// The COI's own share (or the mothership's, paid in its place) is in the same
+// picker (IAG 2026-11-25, `edit_coi_share`): its percent is of the Available
+// Revenue Pool, and what is taken off stays with IAG — the team's shares are not
+// recalculated. `onChanged` reloads the payment, whose Payout figures it moves.
+const COI_PICK = 'coi'
+
+export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'the COI', bare = false, onChanged }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(false)
@@ -89,8 +95,12 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
     sandbox: sandboxShares.length > 0,
   }
 
+  const coi = data?.coi_share || null
+  const coiEditable = coi?.editable === true
   const editableShares = data?.shares ? data.shares.filter(editable) : []
-  const picked = editableShares.find(s => s.id === shareId) || null
+  // The COI's share in the team rows' shape, so the form reads one kind of thing.
+  const coiPick = coiEditable ? { id: COI_PICK, rate_pct: coi.pct ?? 0, amount: coi.amount ?? 0, base_amount: coi.pool } : null
+  const picked = shareId === COI_PICK ? coiPick : editableShares.find(s => s.id === shareId) || null
   const preview = (() => {
     if (!picked || value === '') return null
     const n = Number(value)
@@ -106,7 +116,7 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
   }
   const pickShare = (id) => {
     setShareId(id)
-    const s = editableShares.find(x => x.id === id)
+    const s = id === COI_PICK ? coiPick : editableShares.find(x => x.id === id)
     setValue(s ? String(by === 'rate' ? s.rate_pct : s.amount) : '')
   }
   const pickBy = (next) => {
@@ -119,13 +129,15 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
     if (!reason.trim()) { setFormError('Give a reason for the change.'); return }
     setBusy(true); setFormError('')
     try {
-      const body = { share_id: picked.id, reason: reason.trim() }
+      const isCoi = picked.id === COI_PICK
+      const body = isCoi ? { payment_id: paymentId, reason: reason.trim() } : { share_id: picked.id, reason: reason.trim() }
       if (by === 'rate') body.rate_pct = Number(value)
       else body.amount = Number(value)
-      const d = await callApi('edit_team_share', body)
+      const d = await callApi(isCoi ? 'edit_coi_share' : 'edit_team_share', body)
       setData(d)
       setEditing(false)
-      setSaved(`${picked.member_name}'s ${ROLE_LABELS[picked.role] || picked.role} share was changed.`)
+      setSaved(isCoi ? `${coi.name}'s share was changed.` : `${picked.member_name}'s ${ROLE_LABELS[picked.role] || picked.role} share was changed.`)
+      if (isCoi && onChanged) onChanged()
     } catch (err) {
       setFormError(err.message)
     } finally {
@@ -144,6 +156,11 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
         <p style={{ fontSize: '13.5px', color: 'var(--wig-muted)', margin: 0 }}>Calculated when the payment clears, from its Net Profit Pool (what is left after {shareOwner}'s share).</p>
       ) : (
         <>
+          {coi && coi.edited_at && (
+            <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: '0 0 12px' }}>
+              <strong style={{ color: 'var(--wig-ink)' }}>{coi.name}'s share</strong> is ${money(coi.amount)} ({coi.pct}% of the ${money(coi.pool)} pool). Edited by {coi.edited_by} {shortDate(coi.edited_at)}{coi.original_amount != null ? ` (was ${coi.original_pct}% · $${money(coi.original_amount)})` : ''}: {coi.edit_reason}. The team's shares below were not changed.
+            </p>
+          )}
           <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: '0 0 12px' }}>
             Off a Net Profit Pool of <strong style={{ color: 'var(--wig-ink)' }}>${money(data.net_profit_pool)}</strong> (what was left after {shareOwner}'s share), at the rates in force when it cleared.
           </p>
@@ -204,7 +221,7 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
             </div>
           )}
           {saved && !editing && <p style={okTextStyle}>{saved}</p>}
-          {editableShares.length > 0 && !editing && (
+          {(editableShares.length > 0 || coiEditable) && !editing && (
             <div style={{ marginTop: '14px' }}>
               <button type="button" style={buttonStyle} onClick={openForm}>Edit a share</button>
             </div>
@@ -212,12 +229,15 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
           {editing && (
             <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--wig-border-soft)', display: 'grid', gap: '14px', maxWidth: '520px' }}>
               <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: 0 }}>
-                For a one-off case on this payment only. A share can be changed until it is paid by Stripe or put on a payroll report. Setting it to 0 means nothing is paid; what is taken off stays with IAG.
+                For a one-off case on this payment only. A share can be changed until it is paid (by Stripe or a recorded check) or put on a payroll report. Setting it to 0 means nothing is paid; what is taken off stays with IAG, and changing {shareOwner}'s share does not change the team's.
               </p>
               <div>
                 <label style={labelStyle}>Share</label>
                 <select style={inputStyle} value={shareId} onChange={e => pickShare(e.target.value)}>
                   <option value="">Pick a share…</option>
+                  {coiPick && (
+                    <option value={COI_PICK}>{coi.name} · {coi.kind === 'mothership' ? 'Mothership' : 'COI'} · {coi.pct}% · ${money(coi.amount)}</option>
+                  )}
                   {editableShares.map(s => (
                     <option key={s.id} value={s.id}>{s.member_name} · {ROLE_LABELS[s.role] || s.role} · {s.rate_pct}% · ${money(s.amount)}</option>
                   ))}
@@ -227,7 +247,7 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
                 <label style={labelStyle}>Change by</label>
                 <div style={{ display: 'flex', gap: '18px', fontSize: '13.5px', color: 'var(--wig-ink)', flexWrap: 'wrap' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                    <input type="radio" checked={by === 'rate'} onChange={() => pickBy('rate')} /> Percent of the Net Profit Pool
+                    <input type="radio" checked={by === 'rate'} onChange={() => pickBy('rate')} /> {shareId === COI_PICK ? 'Percent of the Available Revenue Pool' : 'Percent of the Net Profit Pool'}
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
                     <input type="radio" checked={by === 'amount'} onChange={() => pickBy('amount')} /> Dollar amount
