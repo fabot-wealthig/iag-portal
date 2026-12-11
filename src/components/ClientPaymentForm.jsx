@@ -445,6 +445,7 @@ function RevenuePreview({ preview }) {
                 Paid to ERT outside the portal; ERT pays the COI.
               </div>
             )}
+            {preview.ertShare != null && <div style={rowStyle(false)}><span>{preview.ertLabel}</span><span>${fmtMoney(preview.ertShare)}</span></div>}
             <div style={{ ...rowStyle(true), borderTop: '1px solid var(--wig-border-chip)', paddingTop: '6px', marginTop: '6px' }}>
               <span>Net Profit Pool (IAG)</span><span>${fmtMoney(preview.net)}</span>
             </div>
@@ -478,6 +479,7 @@ function ClientFeePoolPreview({ preview, cardNote = true }) {
         {/* Drawn even at 0%: an excluded mothership earns nothing, and a line
             that says so is the difference between a rule and an omission. */}
         <div style={rowStyle(false)}><span>{preview.coiLabel}</span><span>${fmtMoney(preview.coiShare)}</span></div>
+        {preview.ertShare != null && <div style={rowStyle(false)}><span>{preview.ertLabel}</span><span>${fmtMoney(preview.ertShare)}</span></div>}
         <div style={{ ...rowStyle(true), borderTop: '1px solid var(--wig-border-chip)', paddingTop: '6px', marginTop: '6px' }}>
           <span>Net Profit Pool (IAG)</span><span>${fmtMoney(preview.net)}</span>
         </div>
@@ -507,6 +509,7 @@ function FeePctWaterfallPreview({ preview }) {
             Paid to ERT outside the portal; ERT pays the COI.
           </div>
         )}
+        {preview.ertShare != null && <div style={rowStyle(false)}><span>{preview.ertLabel}</span><span>${fmtMoney(preview.ertShare)}</span></div>}
         <div style={{ ...rowStyle(true), borderTop: '1px solid var(--wig-border-chip)', paddingTop: '6px', marginTop: '6px' }}>
           <span>Net Profit Pool (IAG)</span><span>${fmtMoney(preview.net)}</span>
         </div>
@@ -538,6 +541,7 @@ function ProviderRevenuePreview({ preview }) {
                 Paid to ERT outside the portal; ERT pays the COI.
               </div>
             )}
+            {preview.ertShare != null && <div style={rowStyle(false)}><span>{preview.ertLabel}</span><span>${fmtMoney(preview.ertShare)}</span></div>}
             <div style={{ ...rowStyle(true), borderTop: '1px solid var(--wig-border-chip)', paddingTop: '6px', marginTop: '6px' }}>
               <span>Net Profit Pool (IAG)</span><span>${fmtMoney(preview.net)}</span>
             </div>

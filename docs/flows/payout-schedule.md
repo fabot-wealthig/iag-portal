@@ -249,7 +249,7 @@ still **Check Due** a week or more past its pay date, and a **Via ERT** share wh
 ERT" tick is still off a week or more after the payment cleared, raise the `payout_followup` bell to
 the payment's people — "COI check still not recorded" / "ERT share still not ticked" — then again
 each week (timed by the sweep's own `payout_followup_at` stamp) until the check is recorded or the
-tick is on.
+tick is on. ERT's own cut on a split payment (`flows/coi-connect-setup.md` *Firms under ERT paid directly*, 2026-12-11) is chased the same way, "ERT's share still not checked".
 
 ## Payout statements — one email per person per payout (chat 24, v: 2026-10-26)
 

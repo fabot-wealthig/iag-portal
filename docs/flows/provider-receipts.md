@@ -50,7 +50,10 @@ an excluded COI earns 0%, is never on Path A, and lands on the existing `Not Due
 a `Via ERT` acknowledgement of $0.00. Cost Segregation's rules exclude nobody, so it is unchanged.
 **Closehaul has a Path A**: Closehaul, not ERT, pays, so ERT is handed an ERT-affiliated COI's share —
 `affiliated_via_ert` true, `affiliated_share_pct` 60, a `Via ERT` row and the "Paid by ERT" tick,
-exactly as on Boxhouse and MDCD. None of the four bills an implementation fee.
+exactly as on Boxhouse and MDCD. None of the four bills an implementation fee. **A firm under ERT paid
+directly** (the ERT split, Tax Smart, 2026-12-09) is NOT a `Via ERT` row on Boxhouse, MDCD or Closehaul:
+its COI is paid 40% by transfer and ERT's 20% is checked off on the payment's Progress ("ERT's share
+paid"), never in the receipt row — `flows/coi-connect-setup.md` *Firms under ERT paid directly*.
 
 **VFO Services** (`VFO_SERVICES`, migration 87, IAG 2026-10-12, v: 2026-10-12) is a fifth `pass_through`
 strategy for money VFO Services pays IAG after its own client has paid it. Every level is 0% (migration

@@ -766,7 +766,7 @@ function waterfallSteps(strategy) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
       levels: true,
       callout: true,
     },
@@ -860,7 +860,7 @@ function eventPctSteps(strategy, rules) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
       levels: true,
       callout: true,
     },
@@ -923,7 +923,7 @@ function feePctWaterfallSteps(strategy, rules) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
       levels: true,
       callout: true,
     },
@@ -949,7 +949,7 @@ function commissionSteps(strategy, rules) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
       levels: true,
       callout: true,
     },
@@ -1002,7 +1002,7 @@ function contributionSteps(strategy, rules, motherships) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. For ERT-affiliated COIs, ERT takes ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool when the implementation fee is charged and ${pctText(rules.affiliated_share_pct_fee_waived)} when it is waived, paid outside the portal. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.`,
+      body: `How the COI is paid depends on their mothership. For ERT-affiliated COIs, ERT takes ${Number(strategy.affiliated_share_pct) === Number(rules.affiliated_share_pct_fee_waived) ? `${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool whether or not the implementation fee is waived` : `${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool when the implementation fee is charged and ${pctText(rules.affiliated_share_pct_fee_waived)} when it is waived`}, paid outside the portal. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
       levels: true,
       chips: directChips(rules, motherships).length > 0 ? directChips(rules, motherships) : undefined,
       note: directChips(rules, motherships).length > 0 ? DIRECT_NOTE : undefined,
@@ -1093,6 +1093,18 @@ function FieldRow({ children }) {
 
 // `money` for a dollar figure, which shows its commas (shared/MoneyInput.jsx);
 // a percentage stays a plain number box.
+// THE ERT SPLIT (IAG 2026-12-09): how a firm IAG pays directly is paid on this
+// strategy (set on the firm, Tax Smart first). Nothing when the strategy has no cut.
+function ertSplitText(strategy) {
+  const raw = strategy.ert_split_pct
+  if (raw === null || raw === undefined || raw === '') return ''
+  const ert = Number(raw) || 0
+  const coi = Math.max((Number(strategy.affiliated_share_pct) || 0) - ert, 0)
+  return ert > 0
+    ? ` A firm IAG pays directly (set on the firm) is paid ${pctText(coi)} of the pool by transfer, and ERT ${pctText(ert)} outside the portal; an admin checks off ERT's share.`
+    : ` A firm IAG pays directly (set on the firm) is paid ${pctText(coi)} of the pool by transfer, and ERT nothing of the pool.`
+}
+
 function NumField({ label, value, onChange, money }) {
   return (
     <div style={{ flex: 1, minWidth: '160px' }}>
@@ -1130,6 +1142,7 @@ function EditFeeWaterfall({ strategy, onSaved, onCancel }) {
   const [affiliated, setAffiliated] = useState(String(strategy.processing_pct_affiliated ?? ''))
   const [unaffiliated, setUnaffiliated] = useState(String(strategy.processing_pct_unaffiliated ?? ''))
   const [affiliatedShare, setAffiliatedShare] = useState(String(strategy.affiliated_share_pct ?? ''))
+  const [ertSplit, setErtSplit] = useState(String(strategy.ert_split_pct ?? ''))
 
   return (
     <EditShell form={form} onCancel={onCancel} onSubmit={() => form.submit({
@@ -1138,6 +1151,7 @@ function EditFeeWaterfall({ strategy, onSaved, onCancel }) {
       processing_pct_affiliated: affiliated,
       processing_pct_unaffiliated: unaffiliated,
       affiliated_share_pct: affiliatedShare,
+      ert_split_pct: ertSplit,
     })}>
       <FieldRow>
         <NumField label="Admin Fee (% of offset)" value={adminFee} onChange={setAdminFee} />
@@ -1151,6 +1165,7 @@ function EditFeeWaterfall({ strategy, onSaved, onCancel }) {
           applies to, rather than sitting alongside it as one more level. */}
       <FieldRow>
         <NumField label="ERT-affiliated COI share (% of Available Revenue Pool)" value={affiliatedShare} onChange={setAffiliatedShare} />
+        <NumField label="ERT's cut when the firm is paid directly (% of pool, blank = no split)" value={ertSplit} onChange={setErtSplit} />
       </FieldRow>
     </EditShell>
   )
@@ -1164,10 +1179,12 @@ function EditFeePctWaterfall({ strategy, onSaved, onCancel }) {
   const rules = strategy.rules || {}
   const [attorneyPct, setAttorneyPct] = useState(String(rules.attorney_fee_pct ?? ''))
   const [affiliatedShare, setAffiliatedShare] = useState(String(strategy.affiliated_share_pct ?? ''))
+  const [ertSplit, setErtSplit] = useState(String(strategy.ert_split_pct ?? ''))
 
   return (
     <EditShell form={form} onCancel={onCancel} onSubmit={() => form.submit({
       affiliated_share_pct: affiliatedShare,
+      ert_split_pct: ertSplit,
       rules: { attorney_fee_pct: attorneyPct },
     })}>
       <FieldRow>
@@ -1177,6 +1194,7 @@ function EditFeePctWaterfall({ strategy, onSaved, onCancel }) {
           applies to, rather than sitting alongside it as one more level. */}
       <FieldRow>
         <NumField label="ERT-affiliated COI share (% of Available Revenue Pool)" value={affiliatedShare} onChange={setAffiliatedShare} />
+        <NumField label="ERT's cut when the firm is paid directly (% of pool, blank = no split)" value={ertSplit} onChange={setErtSplit} />
       </FieldRow>
     </EditShell>
   )
@@ -1190,6 +1208,7 @@ function EditFixedCommission({ strategy, onSaved, onCancel }) {
   const [tiers, setTiers] = useState(() => (rules.tiers || []).map(t => ({ key: t.key, label: t.label, commission: String(t.commission ?? '') })))
   const [implFee, setImplFee] = useState(String(rules.implementation_fee_flat ?? ''))
   const [affiliatedShare, setAffiliatedShare] = useState(String(strategy.affiliated_share_pct ?? ''))
+  const [ertSplit, setErtSplit] = useState(String(strategy.ert_split_pct ?? ''))
 
   function setCommission(key, v) {
     setTiers(prev => prev.map(t => t.key === key ? { ...t, commission: v } : t))
@@ -1198,6 +1217,7 @@ function EditFixedCommission({ strategy, onSaved, onCancel }) {
   return (
     <EditShell form={form} onCancel={onCancel} onSubmit={() => form.submit({
       affiliated_share_pct: affiliatedShare,
+      ert_split_pct: ertSplit,
       rules: {
         tiers: tiers.map(t => ({ key: t.key, label: t.label, commission: t.commission })),
         implementation_fee_flat: implFee,
@@ -1217,6 +1237,7 @@ function EditFixedCommission({ strategy, onSaved, onCancel }) {
       </FieldRow>
       <FieldRow>
         <NumField label="ERT-affiliated COI share (% of Available Revenue Pool)" value={affiliatedShare} onChange={setAffiliatedShare} />
+        <NumField label="ERT's cut when the firm is paid directly (% of pool, blank = no split)" value={ertSplit} onChange={setErtSplit} />
       </FieldRow>
     </EditShell>
   )
@@ -1275,10 +1296,12 @@ function EditContributionPct({ strategy, onSaved, onCancel }) {
   const [implCap, setImplCap] = useState(String(rules.implementation_fee_cap ?? ''))
   const [shareCharged, setShareCharged] = useState(String(strategy.affiliated_share_pct ?? ''))
   const [shareWaived, setShareWaived] = useState(String(rules.affiliated_share_pct_fee_waived ?? ''))
+  const [ertSplit, setErtSplit] = useState(String(strategy.ert_split_pct ?? ''))
 
   return (
     <EditShell form={form} onCancel={onCancel} onSubmit={() => form.submit({
       affiliated_share_pct: shareCharged,
+      ert_split_pct: ertSplit,
       rules: {
         pool_pct: poolPct,
         implementation_fee_pct: implPct,
@@ -1298,6 +1321,9 @@ function EditContributionPct({ strategy, onSaved, onCancel }) {
       <FieldRow>
         <NumField label="ERT-affiliated COI share, fee charged (%)" value={shareCharged} onChange={setShareCharged} />
         <NumField label="ERT-affiliated COI share, fee waived (%)" value={shareWaived} onChange={setShareWaived} />
+      </FieldRow>
+      <FieldRow>
+        <NumField label="ERT's cut when the firm is paid directly (% of pool, blank = no split)" value={ertSplit} onChange={setErtSplit} />
       </FieldRow>
     </EditShell>
   )
@@ -1370,6 +1396,7 @@ function EditEventPct({ strategy, onSaved, onCancel }) {
     base_label: String(e.base_label ?? ''),
   })))
   const [affiliatedShare, setAffiliatedShare] = useState(String(strategy.affiliated_share_pct ?? ''))
+  const [ertSplit, setErtSplit] = useState(String(strategy.ert_split_pct ?? ''))
 
   function setField(id, patch) {
     setEvents(prev => prev.map(e => e.id === id ? { ...e, ...patch } : e))
@@ -1387,6 +1414,7 @@ function EditEventPct({ strategy, onSaved, onCancel }) {
   return (
     <EditShell form={form} onCancel={onCancel} onSubmit={() => form.submit({
       affiliated_share_pct: affiliatedShare,
+      ert_split_pct: ertSplit,
       rules: {
         // The key is trimmed because a row is matched on it exactly; anything
         // else the server refuses by name rather than this form guessing.
@@ -1454,6 +1482,7 @@ function EditEventPct({ strategy, onSaved, onCancel }) {
           applies to, rather than sitting alongside it as one more level. */}
       <FieldRow>
         <NumField label="ERT-affiliated COI share (% of Available Revenue Pool)" value={affiliatedShare} onChange={setAffiliatedShare} />
+        <NumField label="ERT's cut when the firm is paid directly (% of pool, blank = no split)" value={ertSplit} onChange={setErtSplit} />
       </FieldRow>
     </EditShell>
   )

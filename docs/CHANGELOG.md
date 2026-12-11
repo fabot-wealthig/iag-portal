@@ -8,6 +8,31 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-11 — Tax Smart paid directly, ERT its own cut (the ERT split); MDCD's ERT share 60% always
+
+Backend v144 and v145 (`load_firms` returning the setting, GOTCHA #65), migration 118, frontend `FirmsPanel.jsx`, `lib/revenuePreview.js`, `ClientPaymentForm.jsx`,
+`TaxStrategiesPanel.jsx`, `PaymentDetail.jsx`, `TeamSharesCard.jsx`.
+
+- **Why:** IAG, 2026-12-09 (Brittany's write-up), answers 2026-12-10. IAG pays Tax Smart (Evan Marshall and
+  David Brooks, both under ERT) its share directly instead of paying ERT to pass it on; ERT keeps its own
+  portion. Brittany also moved Evan to Level 3 herself.
+- **What:** a firm switch, `firms.ert_split` (Tax Smart on); ERT's cut per strategy, `strategies.ert_split_pct`
+  — Boxhouse, Closehaul, MDCD, NBDT 20 (Tax Smart 40), LEOS and LEOS V2 0 (Tax Smart 50 of the pool, ERT only
+  its processing fee, unchanged); the snapshot `client_payments.ert_split_pct` / `ert_split_amount`. A split
+  payment pays the COI by transfer like Path B and shows ERT's cut as the checkable step "ERT's share paid"
+  (the existing `ert_share` columns); the Net Profit Pool is the pool less both. Refunds, leg J, the COI share
+  edit and the Team shares card all account for ERT's cut. The firm's **ERT Strategies** setting is changed by
+  a superadmin only, and noted on its profile. `flows/coi-connect-setup.md` *Firms under ERT paid directly*.
+- **MDCD:** ERT's COIs take 60% whether or not the implementation fee is waived (was 55%, 60% waived); the
+  strategy's explainer reworded. Every ERT COI, not only Tax Smart.
+- **Read against the write-up:** its "LEOS 10%" was ERT's processing fee, not a cut of the pool (Brittany's
+  answer: Tax Smart splits the pool 50/50 with IAG) — to be said back to IAG when this is done.
+- **Tested:** in sandbox by Claude and Jake, 2026-12-11 (Boxhouse split and control, the switch and its notes, Progress,
+  Team shares, the refund block, the NBDT and LEOS previews, the over-share refusal); Pay now untested, Hold all payouts
+  being on. Test receipts deleted.
+- **Left as is:** Evan's 28 Implementation Fee shares stamped at Level 2 (30%) before the level change stay
+  at 30% (18 not yet paid; a superadmin can raise each with Edit a share if IAG wants).
+
 ## 2026-11-30 — Edit a COI's share; DDP's statement reads 12.5% of the contribution
 
 Backend v141 (the edit and the statement), v142 (Progress's retained share), v143 (the Net Profit Pool follows), migration 117,

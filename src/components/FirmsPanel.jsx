@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { callApi } from '../lib/api'
+import { callApi, getSession } from '../lib/api'
 import { BackLink, FeatureTabDropdown, HeroAvatar, ListHeader, TrackHero } from './shared/TrackKit'
 import { formLabelStyle, InfoField, InfoGrid, NotesCard, ProfileCard } from './shared/ProfileKit'
 import { ListHeaderSkeleton, TableSkeleton } from './shared/Skeleton'
@@ -26,6 +26,17 @@ const fullName = (m) => `${m.first_name || ''} ${m.last_name || ''}`.trim()
 
 const SANDBOX_NOTE = "Stripe test mode for this firm's payout account, its COIs and every one of their clients' payments. No real money moves."
 const SANDBOX_LOCKED_NOTE = 'Locked: a Stripe payout account already exists for this firm.'
+
+// THE ERT SPLIT (IAG 2026-12-09, Tax Smart first): on ERT's strategies this
+// firm's ERT COIs are paid their share by the portal and ERT only its own cut,
+// instead of ERT being handed the whole share. Shown where it can matter, on a
+// firm with an ERT COI or the setting already on; changed by a superadmin only.
+const ERT_SPLIT_LABELS = {
+  off: 'Through ERT (ERT is paid the share and pays the COI)',
+  on: 'Paid directly (the COI is paid by the portal, ERT only its own cut)',
+}
+const ERT_SPLIT_NOTE = "Applies to payments that clear from now on; one already cleared keeps its split. ERT's cut per strategy is on Tax Strategies."
+const hasErtCoi = (firm) => firm.ert_split === true || (firm.cois || []).some(c => Number(c.mothership_number) === 1)
 
 const inputStyle = { padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--wig-border-strong)', background: 'var(--wig-input)', color: 'var(--wig-ink)', fontSize: '14px', width: '100%', boxSizing: 'border-box', fontFamily: 'Inter, sans-serif' }
 const gradientButtonStyle = { padding: '10px 20px', borderRadius: '8px', background: 'linear-gradient(135deg, #1D64A8 0%, #2E86C7 100%)', border: 'none', boxShadow: '0 2px 8px rgba(29,100,168,0.28)', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }
@@ -193,6 +204,7 @@ function FirmProfile({ firm, onDataChange, onOpenCoi }) {
       <ProfileCard title="Billing">
         <InfoGrid>
           <InfoField label="Billing Email">{firm.billing_email}</InfoField>
+          {hasErtCoi(firm) && <InfoField label="ERT Strategies">{firm.ert_split === true ? ERT_SPLIT_LABELS.on : ERT_SPLIT_LABELS.off}</InfoField>}
         </InfoGrid>
       </ProfileCard>
       <ProfileCard title="COIs">
@@ -244,7 +256,7 @@ function FirmProfile({ firm, onDataChange, onOpenCoi }) {
   )
 }
 
-function FirmFields({ form, set, sandboxLocked }) {
+function FirmFields({ form, set, sandboxLocked, showErtSplit = false }) {
   return (
     <ProfileCard title="Basic Info">
       <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
@@ -259,6 +271,16 @@ function FirmFields({ form, set, sandboxLocked }) {
       </div>
       <SandboxToggle checked={form.sandbox} onChange={v => set('sandbox', v)} locked={sandboxLocked}
         note={SANDBOX_NOTE} lockedNote={SANDBOX_LOCKED_NOTE} />
+      {showErtSplit && (
+        <div style={{ marginTop: '16px', maxWidth: '560px' }}>
+          <label style={formLabelStyle}>ERT Strategies</label>
+          <select value={form.ert_split ? 'on' : 'off'} onChange={e => { set('ert_split', e.target.value === 'on'); set('ert_split_touched', true) }} style={inputStyle}>
+            <option value="off">{ERT_SPLIT_LABELS.off}</option>
+            <option value="on">{ERT_SPLIT_LABELS.on}</option>
+          </select>
+          <p style={{ fontSize: '12px', color: 'var(--wig-muted)', margin: '6px 0 0' }}>{ERT_SPLIT_NOTE}</p>
+        </div>
+      )}
     </ProfileCard>
   )
 }
@@ -270,7 +292,8 @@ function useForm(initial) {
 }
 
 function FirmProfileEdit({ firm, onDataChange }) {
-  const [form, set] = useForm({ name: firm.name || '', billing_email: firm.billing_email || '', sandbox: firm.sandbox === true })
+  const [form, set] = useForm({ name: firm.name || '', billing_email: firm.billing_email || '', sandbox: firm.sandbox === true, ert_split: firm.ert_split === true })
+  const showErtSplit = !!getSession()?.is_superadmin && hasErtCoi(firm)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
   const [msgType, setMsgType] = useState('success')
@@ -280,7 +303,13 @@ function FirmProfileEdit({ firm, onDataChange }) {
     if (!form.billing_email.trim() && String(firm.billing_email || '').trim()) { setMsgType('error'); setMsg('Billing email is required.'); return }
     setSaving(true); setMsg('')
     try {
-      await callApi('save_firm', { id: firm.id, name: form.name, billing_email: form.billing_email, sandbox: form.sandbox })
+      await callApi('save_firm', {
+        id: firm.id, name: form.name, billing_email: form.billing_email, sandbox: form.sandbox,
+        // Sent only once the dropdown is touched, so a save of the name or email can
+        // never flip it; the server acts only when it differs from what is stored, so
+        // a page loaded before someone else's change still saves the choice shown.
+        ...(showErtSplit && form.ert_split_touched ? { ert_split: form.ert_split } : {}),
+      })
       await onDataChange()
       setMsgType('success'); setMsg('Firm updated.')
     } catch (err) {
@@ -290,7 +319,7 @@ function FirmProfileEdit({ firm, onDataChange }) {
 
   return (
     <div>
-      <FirmFields form={form} set={set} sandboxLocked={hasAccount(firm)} />
+      <FirmFields form={form} set={set} sandboxLocked={hasAccount(firm)} showErtSplit={showErtSplit} />
       <button onClick={submit} disabled={saving} style={{ ...gradientButtonStyle, padding: '10px 28px', fontSize: '14px', opacity: saving ? 0.6 : 1 }}>
         {saving ? 'Saving...' : 'Save Changes'}
       </button>
