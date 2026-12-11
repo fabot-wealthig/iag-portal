@@ -163,7 +163,7 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
             </p>
           )}
           <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: '0 0 12px' }}>
-            Off a Net Profit Pool of <strong style={{ color: 'var(--wig-ink)' }}>${money(data.net_profit_pool)}</strong> (what was left after {shareOwner}'s share), at the rates in force when it cleared.
+            Off a Net Profit Pool of <strong style={{ color: 'var(--wig-ink)' }}>${money(data.net_profit_pool)}</strong> (what was left after {shareOwner}'s share{Number(coi?.ert_split_amount) > 0 ? ` and ERT's share of $${money(coi.ert_split_amount)}` : ''}), at the rates in force when it cleared.
           </p>
           {data.shares.length === 0 ? (
             <p style={{ fontSize: '13.5px', color: 'var(--wig-muted)', margin: 0 }}>No team shares on this payment.</p>
