@@ -18,7 +18,9 @@ Backend v146 (`actions/payouts/pay-now.ts`, no migration), frontend `PayoutCard.
   too: no money code changes). It no longer sends the COI's or team's payout statement; sweep leg S sends
   one per person on the next run, for everything paid since their last. Record check, Retry and Send
   revenue share email still email at once. The Pay now confirmation and its "Paid now" message say so.
-- **Not tested** at the time of writing.
+- **Tested:** in sandbox by Jake and Claude, 2026-12-11: two Pay now presses for TEST Company (Non-ERT) sent the
+  transfers and no email; Send revenue share email (the same `sendCoiStatements` leg S calls) then made ONE
+  statement listing both, $800. Tags `live-41-pay-now-statement`, `backend-good-2026-12-11-v146`.
 
 ## 2026-12-11 — Tax Smart paid directly, ERT its own cut (the ERT split); MDCD's ERT share 60% always
 
