@@ -8,6 +8,18 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-11 — Pay now sends the money at once, the statement on the next morning run
+
+Backend v146 (`actions/payouts/pay-now.ts`, no migration), frontend `PayoutCard.jsx`.
+
+- **Why:** IAG, Brittany 2026-12-11: releasing ten clients under one COI with Pay now sent the COI ten
+  emails and ten statements. She asked for one.
+- **What:** Pay now still sends every transfer at once (Jake chose this over holding the money to the morning
+  too: no money code changes). It no longer sends the COI's or team's payout statement; sweep leg S sends
+  one per person on the next run, for everything paid since their last. Record check, Retry and Send
+  revenue share email still email at once. The Pay now confirmation and its "Paid now" message say so.
+- **Not tested** at the time of writing.
+
 ## 2026-12-11 — Tax Smart paid directly, ERT its own cut (the ERT split); MDCD's ERT share 60% always
 
 Backend v144 and v145 (`load_firms` returning the setting, GOTCHA #65), migration 118, frontend `FirmsPanel.jsx`, `lib/revenuePreview.js`, `ClientPaymentForm.jsx`,
