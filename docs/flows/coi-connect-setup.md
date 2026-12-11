@@ -51,6 +51,34 @@ GROUPING, never a mothership or a renumber — COI numbers are set in stone.
 
 The path below is written for a COI; read "firm" for every account, stamp and token since v120.
 
+## Firms under ERT paid directly — the ERT split (IAG 2026-12-09, Brittany 2026-12-10)
+
+On ERT's Path A strategies a COI's whole share normally goes to ERT, which pays the COI. A firm with
+**`firms.ert_split`** on (migration 118; **Tax Smart** first, both its COIs) is paid DIRECTLY instead:
+its COI takes the Path A share LESS ERT's own cut, by transfer to the firm's account like any Path B
+COI, and ERT keeps its cut, settled outside the portal.
+
+- **ERT's cut** is `strategies.ert_split_pct` (null = no split on that strategy): Boxhouse, Closehaul,
+  MDCD and NBDT **20** (the COI 40 of 60), LEOS and LEOS V2 **0** (the COI 50 of 50: ERT keeps only its
+  10% processing fee, taken before the pool and unchanged). Editable on Edit Strategy ("ERT's cut when
+  the firm is paid directly", blank = no split), never above the Path A share (`save_strategy` 400s).
+  MDCD's Path A is **60% whether or not the fee is waived** (Brittany 2026-12-10, migration 118).
+- **The calculation** is `ertSplitFor` in `utils/revenue-waterfall.ts`, mirrored in
+  `lib/revenuePreview.js`, inside the Path A branch only — EXCLUDED, then the mothership, then Path A
+  (split or not), then the ladder. A split row has `coi_paid_via_ert` **false**, so the COI's share runs
+  the ordinary pipeline (schedule, holds, statements, Pay now, Record check, Edit a share).
+- **The snapshot** is `client_payments.ert_split_pct` / `ert_split_amount`, stamped with the waterfall,
+  NULL on every unsplit row; `net_profit_pool` = pool − COI − ERT. The firm's switch is read at
+  clearing (`firmErtSplit`; an unreadable firm is a retry, never "no") and at receipt time for the
+  row's flag, so a switch flipped later never moves a cleared payment.
+- **ERT's cut on Progress** is the step **"ERT's share paid"** (`ertSplitStep`, absent at $0), the same
+  `ert_share` key and `ert_share_done` columns Path A ticks; "Internal team share retained" waits for it.
+  It blocks a refund once checked and warns before; leg J chases it weekly while unchecked; the COI share
+  edit keeps it fixed (`edit_coi_share` caps at pool − ERT). Details shows an **ERT share** line.
+- **The switch** is the firm's **ERT Strategies** setting (Edit Profile, a dropdown, shown on a firm
+  with an ERT COI or the switch already on); a CHANGE is superadmin-only (`save_firm` 403s) and notes the
+  firm's profile. `load_members` carries `firm_ert_split` for the request form's preview.
+
 ## Motherships paid directly (IAG, 2026-11-23)
 
 On some strategies the **mothership** is paid and its COIs are not; what a COI gets is between the two.

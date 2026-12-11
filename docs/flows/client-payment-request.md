@@ -190,7 +190,10 @@ the fee structure is "exactly like LEOS"; what sits under it is not.
   alone and was safe doing so while LEOS was the only client-funded shape. On Path A the COI takes
   `affiliated_share_pct` (60) of the POOL, `coi_paid_via_ert` is **true**, `rev_paid` is `"Via ERT"`
   and the manual `ert_share` tick is the completion; everyone else takes the level's entry in
-  `level_percentages` (0/20/30/40/50) and is paid by transfer. `save_strategy` validates
+  `level_percentages` (0/20/30/40/50) and is paid by transfer. **A firm under ERT paid directly**
+  (the ERT split, 2026-12-09) splits Path A instead — on NBDT the COI 40% by transfer and ERT 20%
+  checked off, on LEOS / LEOS V2 the COI 50% and ERT nothing of the pool (its processing fee unchanged):
+  `flows/coi-connect-setup.md` *Firms under ERT paid directly*. `save_strategy` validates
   `rules.attorney_fee_pct` as a 0-to-100 percentage (400 "Attorney fee must be a percentage between 0
   and 100.") and writes `rules = { attorney_fee_pct }`; `affiliated_share_pct` is checked by the
   existing `affiliated_via_ert` block.
