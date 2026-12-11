@@ -10,7 +10,7 @@ is updated, so the hub only ever holds current state.
 
 ## 2026-12-11 — Tax Smart paid directly, ERT its own cut (the ERT split); MDCD's ERT share 60% always
 
-Backend v144, migration 118, frontend `FirmsPanel.jsx`, `lib/revenuePreview.js`, `ClientPaymentForm.jsx`,
+Backend v144 and v145 (`load_firms` returning the setting, GOTCHA #65), migration 118, frontend `FirmsPanel.jsx`, `lib/revenuePreview.js`, `ClientPaymentForm.jsx`,
 `TaxStrategiesPanel.jsx`, `PaymentDetail.jsx`, `TeamSharesCard.jsx`.
 
 - **Why:** IAG, 2026-12-09 (Brittany's write-up), answers 2026-12-10. IAG pays Tax Smart (Evan Marshall and
@@ -27,6 +27,9 @@ Backend v144, migration 118, frontend `FirmsPanel.jsx`, `lib/revenuePreview.js`,
   strategy's explainer reworded. Every ERT COI, not only Tax Smart.
 - **Read against the write-up:** its "LEOS 10%" was ERT's processing fee, not a cut of the pool (Brittany's
   answer: Tax Smart splits the pool 50/50 with IAG) — to be said back to IAG when this is done.
+- **Tested:** in sandbox by Claude and Jake, 2026-12-11 (Boxhouse split and control, the switch and its notes, Progress,
+  Team shares, the refund block, the NBDT and LEOS previews, the over-share refusal); Pay now untested, Hold all payouts
+  being on. Test receipts deleted.
 - **Left as is:** Evan's 28 Implementation Fee shares stamped at Level 2 (30%) before the level change stay
   at 30% (18 not yet paid; a superadmin can raise each with Edit a share if IAG wants).
 

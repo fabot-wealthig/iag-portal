@@ -1136,3 +1136,11 @@ edge function has no transaction across them. A payout can claim a row between t
 conditional on the state and amount just read, and the side that goes DOWN is written first (COI raised: team shares,
 then the COI; COI lowered: the COI, then the team), so a failure midway, even of the undo, leaves the total UNDER the pool
 — money stays with IAG, never paid twice. Any future edit that moves money between parties should do the same.
+
+## #65 — A loader that lists fields by name hides a new column, and a form that saves it back writes the default
+
+`load_firms` builds each firm from named fields, not from `FIRM_COLUMNS`, so `firms.ert_split` (migration 118) was read
+by the query and dropped by the map. Every firm then showed "Through ERT", and a superadmin saving Tax Smart's Edit
+Profile would have switched it OFF (caught in the v144 test, fixed in v145). **Fix:** a new column goes into every
+loader's map the screens read (`load_firms`, `load_members`), and a form sends a money setting only once its control is
+touched, so a save of something else never writes it.
