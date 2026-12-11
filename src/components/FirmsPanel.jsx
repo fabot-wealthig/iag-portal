@@ -305,7 +305,8 @@ function FirmProfileEdit({ firm, onDataChange }) {
     try {
       await callApi('save_firm', {
         id: firm.id, name: form.name, billing_email: form.billing_email, sandbox: form.sandbox,
-        ...(showErtSplit ? { ert_split: form.ert_split } : {}),
+        // Sent only when changed, so a save of the name or email can never flip it.
+        ...(showErtSplit && form.ert_split !== (firm.ert_split === true) ? { ert_split: form.ert_split } : {}),
       })
       await onDataChange()
       setMsgType('success'); setMsg('Firm updated.')
