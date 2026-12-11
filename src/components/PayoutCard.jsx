@@ -131,9 +131,10 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
         if (o.team_shares_error) problems.push(`Team shares: ${o.team_shares_error}`)
         if (problems.length) {
           setError(`${sent > 0 ? 'Pay now sent part of it, but not everything.' : 'Pay now ran, but nothing could be sent yet.'} ${problems.join(' ')} Anything waiting on a payout account goes out on the first morning run after that Stripe setup is finished.`)
-        } else setMessage('Paid now. The transfers were sent and are listed below.')
-        const unsent = [...(o.statement || []), ...(o.team_statement || [])].filter(st => st.state === 'failed' || st.state === 'no_email')
-        if (unsent.length) setWarning(statementWarning(unsent[0].state === 'no_email' ? 'there is no email address on file' : unsent[0].error))
+        } else setMessage('Paid now. The transfers were sent and are listed below. The payout statement email goes out on the next morning run.')
+        // No statement from this press (v146): the morning run sends one per
+        // person for everything paid since their last one, so a batch of Pay
+        // now presses for one COI makes one email.
       } else if (mode === 'hold') {
         if (!note.trim()) { setError('Please give a reason for the hold.'); setBusy(false); return }
         res = await callApi('set_payout_hold', { payment_id: payment.id, hold: true, reason: note.trim() })
@@ -267,7 +268,7 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
             {mode === 'check' && 'Record the check'}
           </div>
           <div style={{ fontSize: '13px', color: 'var(--wig-ink)', marginBottom: '10px' }}>
-            {mode === 'pay_now' && <>This sends {pending.map(l => `${(l.label || TRANSFER_KIND_LABEL[l.kind]).toLowerCase()} to ${l.to}`).join(', ')} immediately{status === 'scheduled' ? `, instead of on ${payDateLong(payout.due_on)}` : ''}{status === 'on_hold' ? ' and lifts the hold' : ''}. It cannot be undone.</>}
+            {mode === 'pay_now' && <>This sends {pending.map(l => `${(l.label || TRANSFER_KIND_LABEL[l.kind]).toLowerCase()} to ${l.to}`).join(', ')} immediately{status === 'scheduled' ? `, instead of on ${payDateLong(payout.due_on)}` : ''}{status === 'on_hold' ? ' and lifts the hold' : ''}. It cannot be undone. The payout statement email waits for the next morning run, so everything paid today goes in one email per person.</>}
             {mode === 'hold' && <>Nothing on this payment will be paid, on {payDateShort(payout.due_on)} or any later run, until someone releases the hold. A reason is required.</>}
             {mode === 'release' && <>It will pay on {payDateLong(payout.due_on)} if that date is still ahead; if it has passed, on the next pay date after today.</>}
             {mode === 'check' && <>Once the check is mailed: this marks the COI's ${moneyText(pending.find(l => l.kind === 'rev_share')?.amount)} share as paid and emails them their revenue share notice.</>}

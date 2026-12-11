@@ -272,8 +272,10 @@ its own key, claim and refund race — and Stripe already bundles them into one 
   with `email_sent_at` null. Kept by IAG, Paid Outside, Via ERT, Via Team and Not Due never reach `succeeded`, so get
   none, as before. Payroll team members are on the payroll report, as before.
 - **When:** sweep leg S, every run, for everyone owed one (`flows/nightly-sweep.md`); and AT ONCE for the
-  one person a press just paid — **Pay now** (COI and team), **Record check**, **Send revenue share email**
-  (`retry_revenue_share`) — so a press is never answered "tomorrow". A share sent at clearing (a receipt or
+  one person a press just paid — **Record check**, **Send revenue share email** (`retry_revenue_share`).
+  **NOT Pay now** (v146, IAG Brittany 2026-12-11): its money goes at once, its statement waits for the next
+  run, so ten Pay now presses for one COI make one email listing all ten. A press between the 6:00 and
+  10:00 AM Eastern runs is emailed in the 8:00 or 10:00 run that day. A share sent at clearing (a receipt or
   webhook on its pay date) waits for the next run. `runRevenueShare` step (h) and `runTeamShareTransfers`
   draft NOTHING now.
 - **The claim** (`utils/payout-statements.ts`): a `payout_statements` row (migration 90, deny-all RLS:
@@ -301,7 +303,7 @@ its own key, claim and refund race — and Stripe already bundles them into one 
   down or refusing, no address resolved; a team member with no email) rings **"Payout statement not sent -
   <person>"** on the existing `email_send_failed` rule (superadmins by default, `bellEmailProblem` in
   `utils/send-email.ts`), ONCE while unread however many runs retry, and marks it read when a later statement
-  for that person goes (`clearEmailProblem`). After Pay now / Record check the Payout card says it in orange:
+  for that person goes (`clearEmailProblem`). After Record check the Payout card says it in orange:
   "Paid, but the COI's payout statement could not be sent: … It will retry on the next morning run, or press
   Send revenue share email." The money is never held for an email.
 
