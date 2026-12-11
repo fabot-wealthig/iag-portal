@@ -274,7 +274,7 @@ function FirmFields({ form, set, sandboxLocked, showErtSplit = false }) {
       {showErtSplit && (
         <div style={{ marginTop: '16px', maxWidth: '560px' }}>
           <label style={formLabelStyle}>ERT Strategies</label>
-          <select value={form.ert_split ? 'on' : 'off'} onChange={e => set('ert_split', e.target.value === 'on')} style={inputStyle}>
+          <select value={form.ert_split ? 'on' : 'off'} onChange={e => { set('ert_split', e.target.value === 'on'); set('ert_split_touched', true) }} style={inputStyle}>
             <option value="off">{ERT_SPLIT_LABELS.off}</option>
             <option value="on">{ERT_SPLIT_LABELS.on}</option>
           </select>
@@ -305,8 +305,10 @@ function FirmProfileEdit({ firm, onDataChange }) {
     try {
       await callApi('save_firm', {
         id: firm.id, name: form.name, billing_email: form.billing_email, sandbox: form.sandbox,
-        // Sent only when changed, so a save of the name or email can never flip it.
-        ...(showErtSplit && form.ert_split !== (firm.ert_split === true) ? { ert_split: form.ert_split } : {}),
+        // Sent only once the dropdown is touched, so a save of the name or email can
+        // never flip it; the server acts only when it differs from what is stored, so
+        // a page loaded before someone else's change still saves the choice shown.
+        ...(showErtSplit && form.ert_split_touched ? { ert_split: form.ert_split } : {}),
       })
       await onDataChange()
       setMsgType('success'); setMsg('Firm updated.')
