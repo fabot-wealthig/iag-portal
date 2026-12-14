@@ -8,6 +8,40 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-14 — Fixing payouts after a client has paid: Advisor / IS, Kept by IAG at once, a client's COI, partial refunds
+
+Backend v147–v149 (`actions/team/change-payment-team.ts`, `utils/coi-method-now.ts`, `actions/payments/partial-refund.ts`,
+`utils/partial-refund.ts`), migrations 119 and 120, frontend `TeamSharesCard.jsx`, `CoiSearch.jsx`, `RefundCard.jsx`,
+`PaymentDetail.jsx`.
+
+- **Why:** IAG (2026-12-14) sent five problems with payouts where something was set wrong before the client paid. Jake
+  took the recommended answer to each.
+- **Change Advisor or IS** (`change_payment_team`, superadmin): a button on the Team shares card. It changes the
+  payment's Advisor and IS (and, ticked by default, the client's own). Once the payment has cleared, the Advisor, Advisor
+  Lead, IS and IS Team Lead shares are worked out again off the same Net Profit Pool at today's rates. A person who leaves
+  the payment has their share voided "reassigned"; the COI's and the COI manager's shares never move. Refused while one of
+  those shares is paid, being paid, on a payroll report or set by hand. The Stripe team-share claim now also matches the
+  person it read. A client note records each change. `flows/internal-team-share.md` *Changing a payment's Advisor or IS*.
+- **Kept by IAG at once:** switching a COI to Kept by IAG or Paid outside the portal (`update_coi`) now settles their
+  shares that have not gone out, right away (`settleUnsentShares`, the same guard as revenue-share step e2a), and notes
+  it on the COI. The team's shares are unchanged. Before, the pay-date run already kept the money, but every screen showed
+  the share as owed until then. `flows/payout-schedule.md` step 2.
+- **A client under the wrong COI profile:** a one-off data fix, not a tool (Jake). Migration 119 moved Craig Coombs from
+  Diron Insley's ERT profile 1.2.0209 (client 1.2.0209-001) to his VFO profile 46.2.0192 (now 46.2.0192-002). Both are the
+  same firm, level and manager, so the split stands. The old number stays registered; the filed invoice and receipt keep it.
+- **Partial refunds** (`partial_refund_payment`, any admin, migration 120): a Full / Partial choice on the Refund form.
+  The split shrinks in proportion, scaled from the one stamped at clearing (`scaledSplit`); the payouts keep their pay
+  date. One per payment; a full refund later returns what is left. It goes through Stripe for a card or settled ACH and
+  is recorded for a check, a wire or a provider row. Its own columns, so it never stops payouts as `refund_status` does.
+  `flows/client-payment-request.md` *Partial refunds*.
+- **Fixed during the test:** v148, a sandbox-void share leaving a payment was not marked "reassigned" (GOTCHA #66); the
+  Team shares card did not reload after a partial refund (GOTCHA #67).
+- **Tested** (Jake, 2026-12-14, sandbox): Change Advisor or IS from the "no advisor" stand-in to Jack Olson and back, the
+  same-pair refusal and the set-by-hand refusal; Kept by IAG on TEST Company (Non-ERT); a $200 partial refund recorded on a
+  $1,000 wired Implementation Fee, then the $800 rest refunded in full; a $100 partial refund through Stripe on a $500 card
+  payment (the figures, both emails, no "Refunded in Stripe" bell). **LIVE:** Geoffrey Winfree (32.1.0147-050) swapped to
+  Advisor Jack Olson / IS Carson Cunningham, totals unchanged.
+
 ## 2026-12-11 — Pay now sends the money at once, the statement on the next morning run
 
 Backend v146 (`actions/payouts/pay-now.ts`, no migration), frontend `PayoutCard.jsx`.
