@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { callApi } from '../lib/api'
+import { BareMoneyInput } from './shared/MoneyInput'
 import {
   bodyStyle, buttonRowStyle, buttonStyle, dangerButtonStyle, dateText, errorTextStyle, money, subheadStyle, textareaStyle, warnTextStyle, withBusy,
 } from './shared/actionStyles'
@@ -54,8 +55,25 @@ export function RefundStatus({ payment, admins = [], moneyIn }) {
       </p>
     )
   }
+  const partial = payment.partial_refund_status || null
   return (
     <>
+      {['refunded', 'recorded', 'pending', 'processing'].includes(partial) && (
+        <p style={bodyStyle}>
+          <strong>
+            {partial === 'recorded' ? 'Partial refund recorded' : partial === 'refunded' ? 'Partly refunded' : partial === 'pending' ? 'Partial refund on its way' : 'Partial refund in progress'}
+            {` — $${money(payment.partial_refund_amount)}`}
+          </strong>
+          {payment.partial_refund_kind === 'record_only' && ' (returned outside the portal)'}
+          {`. ${payment.partial_refund_by ? `By ${nameOf(payment.partial_refund_by)}` : ''}${payment.partial_refund_requested_at ? ` on ${dateText(payment.partial_refund_requested_at)}` : ''}${payment.partial_refund_reason ? ` — "${payment.partial_refund_reason}"` : ''}.`}
+          {' The split was worked out again on what is left; the payouts keep their pay date.'}
+        </p>
+      )}
+      {partial === 'failed' && (
+        <p style={{ ...bodyStyle, color: '#EE6A33', fontWeight: 600 }}>
+          {`The last partial refund did not go through: ${payment.partial_refund_failure_reason || 'unknown reason'}.`}
+        </p>
+      )}
       {status === 'failed' && (
         <p style={{ ...bodyStyle, color: '#EE6A33', fontWeight: 600 }}>
           {`The last refund attempt did not go through: ${payment.refund_failure_reason || 'unknown reason'}. Nothing reached the client. You can try again.`}
@@ -70,12 +88,21 @@ export function RefundStatus({ payment, admins = [], moneyIn }) {
 
 export default function RefundForm({ payment, onApply, onDone, onCancel }) {
   const check = refundCheck(payment)
-  const [reason, setReason] = useState('')
+  // PART of it may go back too (IAG 2026-12-14, `partial_refund_payment`), the split shrinking with it.
+  const partialCheck = payment.partial_refund || { blocked: 'Partial refunds are unavailable.', warnings: [], max: null, resume: false }
+  const partialOffered = !partialCheck.blocked
+  const [mode, setMode] = useState(partialCheck.resume ? 'partial' : 'full')
+  const [partialAmount, setPartialAmount] = useState(partialCheck.resume ? String(payment.partial_refund_amount ?? '') : '')
+  const [reason, setReason] = useState(partialCheck.resume ? (payment.partial_refund_reason || '') : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const isPartial = mode === 'partial'
 
   const recordOnly = check.kind === 'record_only'
-  const amount = check.amount ?? payment.refund_amount
+  const amount = isPartial ? Number(partialAmount || 0) : (check.amount ?? payment.refund_amount)
+  const partialNote = isPartial
+    ? ' The split is worked out again on what is left: the COI\'s share, ERT\'s cut and the team\'s shares shrink with it, and the payouts keep their pay date.'
+    : ''
 
   // What the form says the button will do — the approved wording.
   const card = payment.payment_method_type === 'card'
@@ -88,9 +115,27 @@ export default function RefundForm({ payment, onApply, onDone, onCancel }) {
     : `Send $${money(amount)} back to the client's bank account through Stripe?`
 
   async function submit() {
+    if (isPartial) {
+      const n = Number(partialAmount)
+      if (!(n > 0)) { setError('Enter the amount to refund.'); return }
+      if (partialCheck.max != null && n >= Number(partialCheck.max)) { setError(`A partial refund must be less than the $${money(partialCheck.max)} paid. To return all of it, choose Full refund.`); return }
+    }
     if (!reason.trim()) { setError('Please give a reason for the refund.'); return }
     setBusy(true); setError('')
     try {
+      if (isPartial) {
+        const res = await callApi('partial_refund_payment', { payment_id: payment.id, amount: Number(partialAmount), reason: reason.trim() }, { timeoutMs: 60000 })
+        onApply(res)
+        const st = res?.payment?.partial_refund_status
+        onDone({
+          message: st === 'recorded'
+            ? 'Partial refund recorded. The client has been emailed, and the split was worked out again on what is left.'
+            : st === 'pending'
+            ? 'Partial refund sent to Stripe. It is on its way to the client, who has been emailed. The split was worked out again on what is left.'
+            : 'Partly refunded. The client has been emailed, and the split was worked out again on what is left.',
+        })
+        return
+      }
       const res = await callApi('refund_payment', { payment_id: payment.id, reason: reason.trim() }, { timeoutMs: 60000 })
       onApply(res)
       const st = res?.payment?.refund_status
@@ -109,7 +154,31 @@ export default function RefundForm({ payment, onApply, onDone, onCancel }) {
 
   return (
     <div>
-      <p style={bodyStyle}>{confirmText}</p>
+      {(partialOffered || isPartial) && (
+        <div style={{ display: 'flex', gap: '18px', fontSize: '13.5px', color: 'var(--wig-ink)', flexWrap: 'wrap', marginBottom: '12px' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: busy || partialCheck.resume ? 'default' : 'pointer' }}>
+            <input type="radio" checked={!isPartial} disabled={busy || partialCheck.resume} onChange={() => { setMode('full'); setError('') }} /> Full refund (${money(check.amount)})
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: busy ? 'default' : 'pointer' }}>
+            <input type="radio" checked={isPartial} disabled={busy} onChange={() => { setMode('partial'); setError('') }} /> Partial refund
+          </label>
+        </div>
+      )}
+      {!partialOffered && !isPartial && partialCheck.blocked && Number(check.amount) > 0 && (
+        <p style={{ ...bodyStyle, fontSize: '12.5px', color: 'var(--wig-muted)' }}>Partial refund: {partialCheck.blocked}</p>
+      )}
+      {isPartial && (
+        <div style={{ marginBottom: '12px' }}>
+          <div style={subheadStyle}>Amount to refund (less than ${money(partialCheck.max)})</div>
+          {partialCheck.resume
+            ? <p style={bodyStyle}>${money(partialAmount)}</p>
+            : <BareMoneyInput value={partialAmount} onChange={setPartialAmount} disabled={busy} />}
+        </div>
+      )}
+      <p style={bodyStyle}>{isPartial && !(Number(partialAmount) > 0) ? `Enter the amount that goes back to the client.${partialNote}` : `${confirmText}${partialNote}`}</p>
+      {(isPartial ? partialCheck.warnings || [] : []).map(w => (
+        <p key={`p-${w}`} style={{ ...warnTextStyle, margin: '0 0 12px' }}>{w}</p>
+      ))}
       {(check.warnings || []).map(w => (
         <p key={w} style={{ ...warnTextStyle, margin: '0 0 12px' }}>{w}</p>
       ))}
@@ -117,7 +186,7 @@ export default function RefundForm({ payment, onApply, onDone, onCancel }) {
       <textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={500} style={textareaStyle} disabled={busy} />
       <div style={{ ...buttonRowStyle, marginTop: '12px' }}>
         <button type="button" disabled={busy} onClick={submit} style={withBusy(dangerButtonStyle, busy)}>
-          {busy ? 'Working...' : recordOnly ? 'Confirm refund recorded' : 'Confirm refund'}
+          {busy ? 'Working...' : isPartial ? (recordOnly ? 'Confirm partial refund recorded' : 'Confirm partial refund') : recordOnly ? 'Confirm refund recorded' : 'Confirm refund'}
         </button>
         <button type="button" disabled={busy} onClick={onCancel} style={withBusy(buttonStyle, busy)}>Cancel</button>
       </div>
