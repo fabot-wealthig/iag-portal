@@ -497,7 +497,7 @@ function CoiProfileEdit({ member, members = [], motherships = [], onDataChange }
     if (!status) { setStatusType('error'); setStatusMsg('Please pick a status.'); return }
     setLoading(true)
     try {
-      await callApi('update_coi', {
+      const saved = await callApi('update_coi', {
         member_number: member.member_number,
         firm_id: firmId,
         first_name: firstName,
@@ -514,7 +514,13 @@ function CoiProfileEdit({ member, members = [], motherships = [], onDataChange }
         team_member_id: payoutMethod === 'team' ? staffMemberId : null,
       })
       await onDataChange()
-      setStatusType('success'); setStatusMsg('Profile updated.')
+      // A switch to Kept by IAG / Paid outside settles the shares not yet sent (2026-12-14).
+      const what = payoutMethod === 'iag' ? 'Kept by IAG' : 'Paid outside the portal'
+      const settledNote = saved?.settled_now > 0
+        ? ` ${saved.settled_now} ${saved.settled_now === 1 ? 'share' : 'shares'} not yet sent ${saved.settled_now === 1 ? 'is' : 'are'} now ${what}; the team's shares are unchanged.`
+        : ''
+      if (saved?.warning) { setStatusType('error'); setStatusMsg(`Profile updated.${settledNote} ${saved.warning}`) }
+      else { setStatusType('success'); setStatusMsg(`Profile updated.${settledNote}`) }
     } catch (err) {
       // update_coi is a write — the server's wording is the wording the admin sees.
       setStatusType('error'); setStatusMsg(err.message)
@@ -562,6 +568,11 @@ function CoiProfileEdit({ member, members = [], motherships = [], onDataChange }
                   <option value="iag">Kept by IAG (not paid out)</option>
                   <option value="outside">Paid outside the portal</option>
                 </select>
+                {(payoutMethod === 'iag' || payoutMethod === 'outside') && payoutMethod !== member.payout_method && (
+                  <div style={{ fontSize: '12px', color: 'var(--wig-muted)', marginTop: '6px' }}>
+                    Shares on this COI's payments that have not been sent yet change too, on save. The team's shares stay as they are.
+                  </div>
+                )}
               </div>
               {payoutMethod === 'team' && (
                 <div style={{ flex: 1, minWidth: '160px' }}>

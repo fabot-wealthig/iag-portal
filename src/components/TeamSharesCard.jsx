@@ -3,6 +3,7 @@ import { callApi } from '../lib/api'
 import { SkeletonRow } from './shared/Skeleton'
 import { BareMoneyInput } from './shared/MoneyInput'
 import { buttonStyle, primaryButtonStyle, withBusy, labelStyle, inputStyle, textareaStyle, buttonRowStyle, errorTextStyle, okTextStyle } from './shared/actionStyles'
+import TeamPicker, { teamName, useTeamRoster } from './shared/TeamPicker'
 
 // The internal team's shares of one payment (Phase B2), as snapshotted when it
 // cleared: who, which role, the rate and the amount, off the payment's Net Profit
@@ -75,6 +76,13 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState('')
   const [saved, setSaved] = useState('')
+  // Change Advisor or IS (IAG 2026-12-14, `change_payment_team`).
+  const { team } = useTeamRoster()
+  const [changing, setChanging] = useState(false)
+  const [advisorId, setAdvisorId] = useState('')
+  const [isId, setIsId] = useState('')
+  const [pairReason, setPairReason] = useState('')
+  const [clientDefaults, setClientDefaults] = useState(true)
 
   useEffect(() => {
     let live = true
@@ -113,8 +121,58 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
   })()
 
   const openForm = () => {
-    setEditing(true); setShareId(''); setBy('rate'); setValue(''); setReason(''); setFormError(''); setSaved('')
+    setEditing(true); setChanging(false); setShareId(''); setBy('rate'); setValue(''); setReason(''); setFormError(''); setSaved('')
   }
+  const openPairForm = () => {
+    setChanging(true); setEditing(false); setAdvisorId(data?.advisor_id || ''); setIsId(data?.is_id || ''); setPairReason(''); setClientDefaults(true); setFormError(''); setSaved('')
+  }
+  const savePair = async () => {
+    if (!advisorId || !isId) { setFormError('Pick both the Advisor and the Implementation Specialist.'); return }
+    if (advisorId === data?.advisor_id && isId === data?.is_id) { setFormError('Those are already the Advisor and Implementation Specialist on this payment.'); return }
+    if (!pairReason.trim()) { setFormError('Give a reason for the change.'); return }
+    setBusy(true); setFormError('')
+    try {
+      const d = await callApi('change_payment_team', { payment_id: paymentId, advisor_id: advisorId, is_id: isId, reason: pairReason.trim(), client_defaults: clientDefaults })
+      setData(d)
+      setChanging(false)
+      setSaved(`The Advisor is now ${teamName(team, advisorId)} and the Implementation Specialist ${teamName(team, isId)}.${d.calculated ? ' Their shares were recalculated.' : ''}`)
+      if (onChanged) onChanged()
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const pairForm = changing && (
+    <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--wig-border-soft)', display: 'grid', gap: '14px', maxWidth: '520px' }}>
+      <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: 0 }}>
+        Changes who is the Advisor and the Implementation Specialist on this payment only, for example when the two were entered the wrong way round. Once the payment has cleared, the Advisor, Advisor Lead, Implementation Specialist and Implementation Specialist Team Lead shares are worked out again off the same Net Profit Pool, at today's rates. {shareOwner}'s share and the COI manager's do not change; what the change adds or takes off is IAG's. Not possible once one of those shares is paid, on a payroll report, or set by hand.
+      </p>
+      <div>
+        <label style={labelStyle}>Advisor</label>
+        <TeamPicker role="advisor" value={advisorId} onChange={setAdvisorId} team={team} style={inputStyle} />
+      </div>
+      <div>
+        <label style={labelStyle}>Implementation Specialist</label>
+        <TeamPicker role="is" value={isId} onChange={setIsId} team={team} style={inputStyle} />
+      </div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', color: 'var(--wig-ink)', cursor: 'pointer' }}>
+        <input type="checkbox" checked={clientDefaults} onChange={e => setClientDefaults(e.target.checked)} /> Also set them as the client's Advisor and Implementation Specialist
+      </label>
+      <div>
+        <label style={labelStyle}>Reason</label>
+        <textarea style={textareaStyle} value={pairReason} maxLength={500} placeholder="e.g. Advisor and Implementation Specialist were entered the wrong way round" onChange={e => setPairReason(e.target.value)} />
+      </div>
+      <div style={buttonRowStyle}>
+        <button type="button" style={withBusy(primaryButtonStyle, busy)} disabled={busy} onClick={savePair}>{busy ? 'Saving…' : 'Save change'}</button>
+        <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setChanging(false); setFormError('') }}>Cancel</button>
+      </div>
+      {formError && <p style={{ ...errorTextStyle, marginTop: 0 }}>{formError}</p>}
+    </div>
+  )
+  const pairButton = !changing && !editing && data && !data.refunded && (
+    <button type="button" style={buttonStyle} onClick={openPairForm}>Change Advisor or IS</button>
+  )
   const pickShare = (id) => {
     setShareId(id)
     const s = id === COI_PICK ? coiPick : editableShares.find(x => x.id === id)
@@ -154,7 +212,12 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
       ) : !data ? (
         <><SkeletonRow /><SkeletonRow /></>
       ) : !data.calculated ? (
-        <p style={{ fontSize: '13.5px', color: 'var(--wig-muted)', margin: 0 }}>Calculated when the payment clears, from its Net Profit Pool (what is left after {shareOwner}'s share).</p>
+        <>
+          <p style={{ fontSize: '13.5px', color: 'var(--wig-muted)', margin: 0 }}>Calculated when the payment clears, from its Net Profit Pool (what is left after {shareOwner}'s share).</p>
+          {saved && !changing && <p style={okTextStyle}>{saved}</p>}
+          {pairButton && <div style={{ marginTop: '14px' }}>{pairButton}</div>}
+          {pairForm}
+        </>
       ) : (
         <>
           {coi && coi.edited_at && (
@@ -221,12 +284,14 @@ export default function TeamSharesCard({ paymentId, refreshKey, shareOwner = 'th
               )}
             </div>
           )}
-          {saved && !editing && <p style={okTextStyle}>{saved}</p>}
-          {(editableShares.length > 0 || coiEditable) && !editing && (
-            <div style={{ marginTop: '14px' }}>
-              <button type="button" style={buttonStyle} onClick={openForm}>Edit a share</button>
+          {saved && !editing && !changing && <p style={okTextStyle}>{saved}</p>}
+          {!editing && !changing && (
+            <div style={{ marginTop: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              {(editableShares.length > 0 || coiEditable) && <button type="button" style={buttonStyle} onClick={openForm}>Edit a share</button>}
+              {pairButton}
             </div>
           )}
+          {pairForm}
           {editing && (
             <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--wig-border-soft)', display: 'grid', gap: '14px', maxWidth: '520px' }}>
               <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: 0 }}>
