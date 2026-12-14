@@ -1373,6 +1373,43 @@ cancelled by PaymentIntent cancel, no failure email or bell, `payment_status` st
 underneath while the pill reads Refunded and the sweep skips it; R5 a Cost Segregation provider
 record refund recorded, the COI share never paid.
 
+## Partial refunds (IAG, 2026-12-14; backend v149, migration 120)
+
+Part of what the client paid goes back; the payment carries on as a smaller one. **Jake's rules** (2026-12-14): the split
+shrinks IN PROPORTION; only while nothing has gone out; one per payment; refused on a share set by hand and on a request
+that also bills an Implementation Fee (an add-on); any admin; reason required; the client emailed.
+
+- **Action:** `partial_refund_payment` (`actions/payments/partial-refund.ts`), body `payment_id`, `amount` (> 0, less than
+  what was paid), `reason`. The rule is `partialRefundCheck` (`utils/partial-refund.ts`), which the detail answers as
+  `payment.partial_refund` (`blocked`, `warnings`, `kind`, `max`, `resume`); it reads the full refund's `refundCheck` first.
+- **The figures** (`scaledSplit`, scaled from the split STAMPED at clearing, never today's rules): the pool is the fee less
+  the refund — LEOS / LEOS V2 less the fixed admin fee and letter, ERT's processing fee its percent of what is left; NBDT's
+  attorney fee shrinks with the fee; the Implementation Fee and provider rows: the pool less the refund. The COI's (or
+  mothership's) share and ERT's own cut shrink in the proportion the pool did; the NPP is the rest; every team share is
+  recalculated at its `rate_pct`, a staff COI's at the new COI share. A refund that would leave no pool is refused.
+- **Order:** ONE conditional update claims it (`partial_refund_status` "processing", per-attempt key, #22) AND writes the
+  split down, on the full refund's money conditions plus the figures read; then the team shares (re-read first); then the
+  money — Stripe `/v1/refunds` with `metadata[pipeline]` `CLIENT_PARTIAL_REFUND`, or recorded for a check, wire or provider
+  row. Stripe REFUSES: split and shares put back, status `failed`, bell. NO answer: the claim stays; after five minutes the
+  same press resumes with the stored key and amount.
+- **Columns** (migration 120): `partial_refund_status` (`processing` | `pending` | `refunded` | `recorded` | `failed`),
+  `_kind`, `_amount`, `_reason`, `_by`, `_requested_at`, `_completed_at`, `_id`, `_idempotency_key`, `_failure_reason`,
+  `_email_sent_at`, `_before` (the split as it was). NOT `refund_status`, which stops every payout: the payouts carry on at
+  the new figures on their pay date.
+- **A full refund afterwards** returns what is left (`refundCheck` amount = paid less the partial) and waits while a partial
+  one is processing or pending; its claim refuses one in flight.
+- **Stripe events:** `refund.updated` / `refund.failed` with the partial pipeline settle or fail it (a failure holds every
+  payout, `holdForFailedRefund`, and rings `refund_failed`); `charge.refunded` whose refunded total equals the partial is
+  the portal's own and is NOT a dashboard refund.
+- **Email:** the refund template, its `[REFUND_DETAIL]` in three partial wordings (card, bank, recorded), latch
+  `partial_refund_email_sent_at`, retried by sweep leg K.
+- **Screens:** the Refund form's Full / Partial choice (`RefundCard.jsx`), the pill **Partly refunded** (`statusOfPayment`,
+  `moneyBackStage`), the Progress line "Partly refunded to client: $X" (`partialRefundStep`, no `amount`, so Total is unchanged).
+- **Tested** 2026-12-14 (sandbox, Jake): $200 recorded on a $1,000 wire (pool $800, COI $320, NPP $480, team $74.40), the rest
+  $800 refunded in full; $100 through Stripe on a $500 card (pool $400, COI $160, NPP $240), its email, no dashboard bell.
+  **Untested:** a Stripe refusal (split put back), a resume after no answer, a `refund.failed` on a partial, a pending ACH
+  partial, LEOS / NBDT / provider / check partials on screen, the add-on and set-by-hand refusals on screen, anything LIVE.
+
 ## Deleting a sandbox test (Jake, 2026-10-13, v97)
 
 Testers clean up without a developer. At the very bottom of every SANDBOX payment's detail sits a

@@ -98,6 +98,9 @@ export function statusOfPayment(payment) {
     if (payment.refund_status === 'recorded') {
       return { label: 'Refund recorded', color: ORANGE, background: 'var(--wig-tint)', border: '1px solid var(--wig-border-chip)' }
     }
+    if (payment.partial_refund_status === 'recorded') {
+      return { label: 'Partly refunded', color: ORANGE, background: 'var(--wig-tint)', border: '1px solid var(--wig-border-chip)' }
+    }
     return payment.revenue_received_at
       ? { label: 'Revenue received', color: GREEN, background: 'rgba(27,146,84,0.15)', border: '1px solid rgba(27,146,84,0.3)' }
       : { label: 'Awaiting provider payment', color: 'var(--wig-ink)', background: 'var(--wig-tint)', border: '1px solid var(--wig-border-chip)' }
@@ -120,6 +123,11 @@ export function statusOfPayment(payment) {
   }
   if (payment.dispute_status && payment.dispute_status !== 'won') {
     return { label: payment.dispute_status === 'lost' ? 'Dispute lost' : 'Disputed', color: ORANGE, background: 'var(--wig-tint)', border: '1px solid var(--wig-border-chip)' }
+  }
+  // A partial refund (RefundCard.jsx; overview/shared.ts moneyBackStage says the same).
+  if (['refunded', 'recorded', 'pending', 'processing'].includes(payment.partial_refund_status)) {
+    const label = ['refunded', 'recorded'].includes(payment.partial_refund_status) ? 'Partly refunded' : 'Partial refund pending'
+    return { label, color: ORANGE, background: 'var(--wig-tint)', border: '1px solid var(--wig-border-chip)' }
   }
   // An attempt that died: no money moved and the link is open again. Orange,
   // because orange carries every alert.
@@ -411,7 +419,7 @@ function PaymentScreen({ paymentId, onBack, backLabel = '← Back to payments', 
           Jake). */}
       <PayoutCard payment={payment} admins={admins} onApply={applyDetail}>
         {getSession()?.is_superadmin && (
-          <TeamSharesCard bare paymentId={payment.id} onChanged={load} shareOwner={payment.share_mothership?.name || 'the COI'} refreshKey={`${payment.team_shares_at || ''}|${payment.refund_status || ''}|${(payment.payout?.pending || []).join(',')}|${payment.payout?.due_on || ''}`} />
+          <TeamSharesCard bare paymentId={payment.id} onChanged={load} shareOwner={payment.share_mothership?.name || 'the COI'} refreshKey={`${payment.team_shares_at || ''}|${payment.refund_status || ''}|${payment.partial_refund_status || ''}|${payment.net_profit_pool ?? ''}|${(payment.payout?.pending || []).join(',')}|${payment.payout?.due_on || ''}`} />
         )}
       </PayoutCard>
 

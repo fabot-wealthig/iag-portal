@@ -1144,3 +1144,18 @@ by the query and dropped by the map. Every firm then showed "Through ERT", and a
 Profile would have switched it OFF (caught in the v144 test, fixed in v145). **Fix:** a new column goes into every
 loader's map the screens read (`load_firms`, `load_members`), and a form sends a money setting only once its control is
 touched, so a save of something else never writes it.
+
+## #66 — A sandbox share is void from the start, but it still counts
+
+On a sandbox payment every team share to someone not on sandbox is written `void`, reason `sandbox payment`, yet the
+screens count it as a live payment would pay. `change_payment_team` first skipped any share already `void` when its person
+left the payment, so on a sandbox payment the old Advisor's row was never marked "reassigned" (caught in the v147 test,
+fixed in v148). **Fix:** ask whether a row COUNTS (`status !== "void" || void_reason === "sandbox payment"`), never just
+whether it is void.
+
+## #67 — The Team shares card reloads only on what its `refreshKey` names
+
+`TeamSharesCard` fetches its own data and refetches only when `refreshKey` (built in `PaymentDetail.jsx`) changes. A partial
+refund rewrote the shares while the key stayed the same, so the card showed the old figures until F5 (caught in the 2026-12-14
+test). **Fix:** anything new that rewrites team shares goes into that key (it now carries `partial_refund_status` and
+`net_profit_pool`).

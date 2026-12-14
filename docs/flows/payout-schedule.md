@@ -67,6 +67,10 @@ Friday** from 2026-09-24 (migration 54). IAG switch it to monthly on the 15th th
    2026-11-02). **Paid Outside** (`members.payout_method` `outside`, VFO Services, IAG 2026-11-02): VFO bills
    IAG from its own portal, so the share is paid outside this one and an admin ticks "COI share paid outside
    the portal" on Progress (`outside_share_done`, `update_payment_step` step `outside_share`, like the ERT tick).
+   **A COI switched to Kept by IAG or Paid outside later** (IAG, 2026-12-14): `update_coi` settles that COI's shares that
+   have not gone out at once (`utils/coi-method-now.ts` `settleUnsentShares`, the same guard as step e2a: rev_paid null,
+   Awaiting Payout Account or Failed; never a mothership's, Path A, a staff COI's or a refunded payment's), notes it on
+   the COI, and answers `settled_now`. The team's shares are unchanged. A switch BACK leaves settled shares as they are.
 3. **The gate** — `payoutGate(row)` answers `on_hold` (hold set, OR a refund active — v: 2026-09-29,
    below) or `scheduled` (date ahead). It is asked
    ONLY of an UNCLAIMED transfer (`rev_paid` / `{cost}_paid` null, `Awaiting Payout Account` or

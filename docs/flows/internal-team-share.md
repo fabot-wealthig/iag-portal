@@ -369,6 +369,32 @@ goes up. (Built first on 2026-11-30 with what came off staying with IAG; changed
   on (0.313% of $8,000). **Untested:** anything LIVE, a Check Due share, the claim's amount guard actually tripping (a
   race), a staff COI's refusal, a paid or reported team share's refusal, the undo path.
 
+## Changing a payment's Advisor or IS (built 2026-12-14, backend v147–v148)
+
+IAG, 2026-12-14: a client entered with the Advisor and IS the wrong way round, and one entered with the "no advisor"
+stand-in when it had an advisor, both noticed after the client paid.
+
+- **Action:** `change_payment_team` (SUPERADMIN, `superadminOnly` and its own 403; `actions/team/change-payment-team.ts`).
+  Body: `payment_id`, `advisor_id`, `is_id` (both required and role-checked, as on the request form), `reason` (≤ 500),
+  `client_defaults` (true sets the client's own Advisor and IS too). Answers the `load_payment_team_shares` shape, which
+  now also carries `advisor_id`, `is_id` and `refunded`.
+- **Before clearing** it only changes the pair; a payment that clears in the same moment undoes it and asks for a reload.
+- **After clearing** the four people-shares (Advisor, Advisor Lead, IS, IS Team Lead) are recalculated with
+  `computeTeamShares` off the SAME Net Profit Pool at TODAY's rates and leads. A person leaving the payment: void
+  "reassigned" (struck through). A new one: a row added. A share changing hands: rewritten, Stripe state cleared. The COI
+  manager's, a staff COI's and the COI's own share never move; what the change adds or takes off is IAG's.
+- **Refused** (409): a refunded payment; shares still being written; any of the four paid, processing, on a payroll report,
+  or set by hand (`edited_at`, Jake 2026-12-14: no guessing what a hand-set figure should become). The team may not pass the NPP.
+- **Races:** every write is conditional on the status, amount and PERSON read; the Stripe claim (`team-transfers.ts`) now
+  matches `team_member_id` too, so a share handed to someone else is never paid to the old person. Whichever share goes
+  down is written first; a lost race undoes what was written.
+- **Notes:** each change adds a client note naming who changed from whom, and the reason.
+- **Card:** Team shares → **Change Advisor or IS** (`TeamSharesCard.jsx`), beside Edit a share; also before clearing.
+- **Tested** 2026-12-14 (sandbox, Jake): no-advisor stand-in → Jack Olson (Advisor $450 + Advisor Lead $300 off a $6,000 NPP)
+  and back (both "reassigned"), F5, the client note and defaults, the same-pair and set-by-hand refusals. **LIVE:** Geoffrey
+  Winfree's Implementation Fee, Advisor Jack Olson / IS Carson Cunningham, totals unchanged. **Untested:** a non-superadmin's
+  403, a share paid or reported (refusal), a Stripe-paid person handed a share that was `held` / `failed`, the race undo.
+
 ## Not built yet
 
 - Nothing. The cleanup migration 76 (`20261007180000_drop_unread_columns.sql`) dropped `members.coi_manager`,

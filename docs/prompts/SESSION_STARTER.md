@@ -1,6 +1,6 @@
 <!-- CANONICAL COPY of the IAG Portal session starter. Lives at iag-react/docs/prompts/SESSION_STARTER.md.
      Chat 1 (bootstrap) fills every <PLACEHOLDER> with real values and commits this file.
-     Edit here, then re-copy — Jake pastes it by hand at the start of every chat. Last updated: 2026-11-25 (the Stripe rule's one exception, VFOS IAG Inter-Company Transfer). -->
+     Edit here, then re-copy — Jake pastes it by hand at the start of every chat. Last updated: 2026-12-14 (test scripts one section per check). -->
 
 # IAG PORTAL SESSION STARTER
 
@@ -93,6 +93,7 @@ When I paste the wrap-up prompt: complete it in full, stop the dev server, and a
 
 - **Never deploy, merge, push a tag, or wrap up on your own initiative.** Ask every time, even if I approved something similar an hour ago.
 - **Ask before assuming scope** — one question for genuine forks; settle everything else by reading the code.
+- **Test scripts one section at a time.** When I report a step back for a check, reply with ONLY the next section of steps, up to the next point where I report back — never the whole remaining script.
 
 ## YOUR TASK
 
