@@ -11,6 +11,13 @@ is owed a FIXED line of the waterfall — the figure `runRevenueShare` already s
 `legal_fee_amount` / `admin_fee_amount` — and all it needs from this portal is a Connect account and
 a transfer. Until chat 15 both fees were manual ticks; they still are wherever a row names no payee.
 
+**GFX is paid by hand since 2026-12-18** (IAG, Brittany; migration 124): both `GFX` rows are
+inactive, so a LEOS request resolves no admin-fee payee (step 2's "None → NULL") and every LEOS
+row's administration fee is a manual check, "Pay administration fee outside the portal" / "Paid
+outside the portal" on Progress. Migration 124 also cleared `admin_fee_payee_id` on every LEOS row
+not yet paid to GFX (26 live, none had a transfer). The transfer path below stays for the legal
+firms, and for GFX if a row is ever made active again.
+
 **Only two costs move.** `legal_fee` and `admin_fee`. The ERT `processing_fee` and the Path A
 `ert_share` stay manual ticks, the Implementation Fee has no hard costs, and a provider-funded
 record has none either (`runHardCostTransfers` refuses anything but a cleared `funded_by = 'client'`
@@ -24,7 +31,7 @@ row).
   `lower(name)`), `contact_name`, `email` (NOT NULL, `''` default, like `members.email`), `sandbox`,
   `active`, `notes`, `stripe_account_id`, `connect_setup_email_sent_at`, `connect_reminder_sent_at`,
   `created_by`, `created_at`, `updated_at`. **Seeded: `GFX` (live) and `GFX (Sandbox)`**, both
-  `admin_fee`, both with NO email — an admin adds it before the setup email can go.
+  `admin_fee` — both INACTIVE since migration 124 (GFX paid by hand, above).
 - **`kind` is fixed at creation**, like a COI's type: every payment that names a payee reads it by
   id, and a firm does not stop being the legal firm and start being the admin-fee recipient.
 - **`sandbox` is the payee's own Stripe mode** (`modeForPayee`, `utils/stripe-mode.ts` — only a

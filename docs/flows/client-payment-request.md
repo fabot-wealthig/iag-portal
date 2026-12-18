@@ -19,7 +19,7 @@ administration fee to the PAYEES the request named (*Hard costs by transfer*, st
 `flows/hard-cost-payees.md`). The row is now written end to end.
 
 **And a second kind of record shares the pipeline.** On Boxhouse, 831(b), MDCD, Cost Segregation,
-Film Deduction, R&D Credits, Oil & Gas and Closehaul the client pays the PROVIDER, never this portal — nothing is charged here and nothing is emailed to
+Film Deduction, R&D Credits, OG Planning Fee and Closehaul the client pays the PROVIDER, never this portal — nothing is charged here and nothing is emailed to
 the client — and the records are raised by recording the provider's lump sum as a RECEIPT, which is
 its own flow: `docs/flows/provider-receipts.md`. Everything below the Available Revenue Pool is then
 the same code on the same columns. What the two pipelines share is *Provider-funded records*, below;
@@ -68,7 +68,7 @@ raised before the column existed is and what the migration backfilled them to.
   `save_strategy` checks every entry against `motherships` (400 `Unknown mothership number: <n>`),
   deduping and sorting before it stores — a typo there would quietly pay a COI their full share.
   Since chat 14 the rule is not this model's alone: `computeProviderWaterfall` reads the same list,
-  first, on provider rows, where Film Deduction, R&D Credits and Oil & Gas list ERT because ERT pays
+  first, on provider rows, where Film Deduction, R&D Credits and OG Planning Fee list ERT because ERT pays
   those COIs itself; one `validateExcludedMotherships` helper in `save_strategy` checks it on
   `client_fee_pool`, `pass_through` and `hourly_rate`, and requires the array on all three
   (*Provider-funded records*, below).
@@ -185,7 +185,7 @@ the fee structure is "exactly like LEOS"; what sits under it is not.
   than absent, so the screen can total them. The attorney fee is stamped on the EXISTING
   `legal_fee_amount` column because it is the same kind of figure, a legal cost — transferred to the
   chosen legal firm since chat 15 — and a second legal column would give one payment two legal lines that could disagree.
-  **Path A here needs BOTH flags** — `mothership_number === 1` AND the strategy's `affiliated_via_ert`
+  **Path A here needs BOTH flags** — mothership 1 (ERT) or 46 (VFO, `pathAMothership`, IAG 2026-12-18) AND the strategy's `affiliated_via_ert`
   (the field `StrategyRules` gained for this), unlike the LEOS branch, which reads the mothership
   alone and was safe doing so while LEOS was the only client-funded shape. On Path A the COI takes
   `affiliated_share_pct` (60) of the POOL, `coi_paid_via_ert` is **true**, `rev_paid` is `"Via ERT"`
@@ -840,7 +840,7 @@ returns before this step, so nothing unsent is ever filed.
 31. **The arithmetic lives in `utils/revenue-waterfall.ts`** — pure, no IO, and the ONE place the
     order and the rounding are written down. It mirrors `computePreview` in `revenuePreview.js`
     step for step (`round2` at every stage, admin fee off the OFFSET, ERT's percentage off WHAT
-    REMAINS, affiliated = `mothership_number === 1`), because the admin was shown a figure before the
+    REMAINS, affiliated = `pathAMothership`: mothership 1 or 46), because the admin was shown a figure before the
     client was ever asked for money and the server has to arrive at the same one. Values from
     PostgREST are coerced with `Number()` and a NaN reads as 0, so one unset rule cannot poison every
     figure below it. `StrategyRules` carries `model` and `rules` beside the six fee columns, and
@@ -849,11 +849,16 @@ returns before this step, so nothing unsent is ever filed.
     the LEOS arithmetic. Two rules bend the middle of it. **`legalFeeWaived` is a REQUIRED input**, not
     an optional one, precisely so no caller can forget it and quietly charge a client for a letter
     nobody ordered; waived makes the legal line 0 and leaves `legal_fee_flat` alone. And
-    `mothership_number === 1` now decides TWO things: ERT's higher processing percentage as before,
+    `pathAMothership` — mothership 1 (ERT) or, since 2026-12-18, **46 (VFO)**, IAG: VFO is paid exactly
+    what ERT is on its own COIs — now decides TWO things: the affiliated processing percentage as before,
     and **Path A** — an affiliated COI's `coi_share_pct` comes from `strategies.affiliated_share_pct`
     instead of the level ladder. Their level is still snapshotted, because it is a fact about the COI
     at the moment of payment that a human reads on the payment screen; it simply does not decide
-    their money.
+    their money. **Only ERT's COIs go `Via ERT` or take the ERT split**: a VFO COI's flat share
+    follows its payout method (Paid outside the portal — VFO pays its COI, an admin checks it off),
+    and on LEOS the affiliated processing fee is VFO's, `processing_fee_payer` "VFO" (migration 126),
+    its step reading "VFO processing fee paid" (ERT gets nothing on that payment). Film, R&D and OG
+    Planning Fee exclude ERT only, so a VFO COI stays on the ladder there.
 32. **`rev_paid` has five values plus one in-flight claim, and `revenue-share.ts` owns all of them.**
     `"succeeded"` (the transfer exists at Stripe — terminal), `"Not Due"` (the waterfall left the COI
     nothing — terminal), `"Awaiting Payout Account"` and `"Failed"` (owed, and NON-terminal on
@@ -1150,7 +1155,7 @@ link is already the first one. An ordinary walk in from COI Search is unchanged.
 - `load_client_payments` and `load_client_payment` both return `pay_url` composed from the token and
   **never the `checkout_token` itself** — the admin screen needs the link, not the secret inside it.
 
-## Provider-funded records — Boxhouse, 831(b), MDCD, Cost Segregation, Film Deduction, R&D Credits, Oil & Gas, Closehaul
+## Provider-funded records — Boxhouse, 831(b), MDCD, Cost Segregation, Film Deduction, R&D Credits, OG Planning Fee, Closehaul
 
 **On eight of the eleven strategies the client never pays through this portal.** They pay the provider —
 Boxhouse, SRA, the MDCD strategy, Closehaul, ERT for a cost segregation study, a film deduction, R&D
@@ -1193,7 +1198,7 @@ What stays true of this flow, and is what the two pipelines share:
   SRA's premium-tiered retention percentage × IAG's 30% first-year / 20% returning cut (two
   roundings, not one — the retention fee is real money SRA keeps before it is a base for anything), or
   a straight 15% of the investment — or, on Cost Segregation, Film Deduction and R&D Credits
-  (`pass_through`), the row's own amount; or, on Oil & Gas (`hourly_rate`), the chargeable hours ×
+  (`pass_through`), the row's own amount; or, on OG Planning Fee (`hourly_rate`, key `OIL_GAS`), the chargeable hours ×
   `rules.hourly_rate`; or, on Closehaul (`event_pct`), the base × the chosen event's `pct` (2% of a
   loan amount, 20% of an interest fee): `expectedRevenue`'s third argument is a `baseAmount` that is
   the contribution on 831(b) and MDCD, the event's base on Closehaul and the receipt row's amount on a
@@ -1203,12 +1208,12 @@ What stays true of this flow, and is what the two pipelines share:
   automation, shared by nobody,
   never off the pool — its ONE consequence is MDCD's Path A percentage, 55% charged and 60% waived,
   which is why the waiver is snapshotted onto the record as an input rather than recomputed later.
-  **Path A needs BOTH flags** — `mothership_number === 1` AND `strategies.affiliated_via_ert` —
+  **Path A needs BOTH flags** — mothership 1 (ERT) or 46 (VFO, 2026-12-18, item 31) AND `strategies.affiliated_via_ert` —
   because on 831(b) and Cost Segregation an ERT-affiliated COI is paid by this portal on the level
   ladder like anyone else (Closehaul, like Boxhouse and MDCD, has a Path A at 60%). **An excluded
   mothership comes before either path**: `computeProviderWaterfall` reads
   `rules.excluded_motherships` first, and a listed mothership's COI earns 0%, is never on Path A, and
-  lands on `Not Due` — ERT on Film Deduction, R&D Credits and Oil & Gas, where ERT pays its COIs
+  lands on `Not Due` — ERT on Film Deduction, R&D Credits and OG Planning Fee, where ERT pays its COIs
   itself and this portal owes them nothing.
 - **The progress list is THREE steps**, not ten: the COI's share, the revenue-share email, the
   internal team share (`providerSteps` in `utils/payment-steps.ts`). The seven client-facing and
@@ -1228,7 +1233,7 @@ What stays true of this flow, and is what the two pipelines share:
   whichever amount actually arrived, because `total_fee` is NULL on a provider row. `email_templates`
   still holds SEVEN rows: this was a rewrite, not an eighth.
 - **What the admin sees.** The payments grid's money columns read **Basis** and **Amount** — Basis is
-  the box label on Boxhouse, the contribution on 831(b) and MDCD, "2.5 hrs" on Oil & Gas, "Loan
+  the box label on Boxhouse, the contribution on 831(b) and MDCD, "2.5 hrs" on OG Planning Fee, "Loan
   $100,000.00" on Closehaul and an em dash on the pass-through strategies,
   Amount is the received revenue or
   the expected one with a muted "expected" beside it — and the status pill is one of two stages of its

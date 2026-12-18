@@ -241,12 +241,19 @@ IAG asked about BILL for COIs who don't want ACH; the answer built instead is a 
 profile shows no Stripe card). Scheduling is unchanged. On the pay date `runRevenueShare` step **(e4)**
 writes `rev_paid` **"Check Due"** instead of reading an account or transferring, and bells `coi_check_due`
 (the tenth rule). "Check Due" is a latch: the sweep never re-offers it, retry refuses it, and it counts as
-still owed (`pendingTransfers`). An admin mails the check any way they like and presses **Record check** on
-the Payout card (`record_check_payment`: check number required, date defaults to today; allowed from Check
-Due or, early, from any unclaimed state; conditional on the state read). That writes `rev_paid` succeeded
-with `rev_check_number` / `rev_check_recorded_by`, logs `check_recorded`, and sends the COI's **payout statement**
-at once (*Payout statements*, below) — its `[PAYOUT_NOTE]` reading "Your revenue share was mailed as check #1001 on … Please allow 7–10 business days for it to arrive." (the Stripe sentence for a Stripe COI). Pills read **Check due** / **Paid**; the Paid list says "By check
-#1234". Payee fees still go by Stripe transfer — COIs only.
+still owed (`pendingTransfers`). An admin pays it any way they like and presses **Record check or ACH** on
+the Payout card (`record_check_payment`: **Paid by** `check` — number required — or `ach`, a payment sent from
+IAG's own bank, Searle Hart's way (IAG, Brittany 2026-12-18, v151, migration 127) — reference optional, "ACH"
+stored when none, so `rev_check_number` is filled for both and every "a number is recorded = paid" reader
+holds; date defaults to today; allowed from Check Due or, early, from any unclaimed state; conditional on the
+state read). That writes `rev_paid` succeeded with `rev_check_number` / `rev_paid_by` / `rev_check_recorded_by`
+and logs `check_recorded` (`detail.paid_by`). **It sends NO statement** (since v151, as Pay now since v146): the
+next morning run sends the COI ONE statement for everything recorded since their last (*Payout statements*,
+below), its `[PAYOUT_NOTE]` reading "Your revenue share was mailed as check #1001 on … Please allow 7–10 business
+days for it to arrive." and / or "Your revenue share was sent by ACH bank transfer on … (reference …). Please
+allow 1–3 business days for it to reach your account." (Jake approved 2026-12-18; the Stripe sentence for a
+Stripe COI). Pills read **Check due** / **Paid**; the Paid list says "By check #1234" or "By ACH, reference …"
+(`paidByText`, `lib/payoutText.js`). Payee fees still go by Stripe transfer — COIs only.
 
 **A weekly nudge until it is done** (v: 2026-09-29, sweep leg J, `flows/nightly-sweep.md`): a share
 still **Check Due** a week or more past its pay date, and a **Via ERT** share whose "COI share paid to
@@ -276,9 +283,10 @@ its own key, claim and refund race — and Stripe already bundles them into one 
   with `email_sent_at` null. Kept by IAG, Paid Outside, Via ERT, Via Team and Not Due never reach `succeeded`, so get
   none, as before. Payroll team members are on the payroll report, as before.
 - **When:** sweep leg S, every run, for everyone owed one (`flows/nightly-sweep.md`); and AT ONCE for the
-  one person a press just paid — **Record check**, **Send revenue share email** (`retry_revenue_share`).
-  **NOT Pay now** (v146, IAG Brittany 2026-12-11): its money goes at once, its statement waits for the next
-  run, so ten Pay now presses for one COI make one email listing all ten. A press between the 6:00 and
+  one person a press just paid — **Send revenue share email** (`retry_revenue_share`).
+  **NOT Pay now** (v146, IAG Brittany 2026-12-11) **nor Record check or ACH** (v151, Brittany 2026-12-18): the
+  money goes (or is recorded) at once, its statement waits for the next run, so ten presses for one COI make
+  one email listing all ten. A press between the 6:00 and
   10:00 AM Eastern runs is emailed in the 8:00 or 10:00 run that day. A share sent at clearing (a receipt or
   webhook on its pay date) waits for the next run. `runRevenueShare` step (h) and `runTeamShareTransfers`
   draft NOTHING now.
@@ -307,9 +315,7 @@ its own key, claim and refund race — and Stripe already bundles them into one 
   down or refusing, no address resolved; a team member with no email) rings **"Payout statement not sent -
   <person>"** on the existing `email_send_failed` rule (superadmins by default, `bellEmailProblem` in
   `utils/send-email.ts`), ONCE while unread however many runs retry, and marks it read when a later statement
-  for that person goes (`clearEmailProblem`). After Record check the Payout card says it in orange:
-  "Paid, but the COI's payout statement could not be sent: … It will retry on the next morning run, or press
-  Send revenue share email." The money is never held for an email.
+  for that person goes (`clearEmailProblem`). The money is never held for an email.
 
 ## Emails
 
