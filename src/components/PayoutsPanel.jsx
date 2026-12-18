@@ -9,7 +9,7 @@ import PayoutPill from './shared/PayoutPill'
 import CoiName from './shared/CoiName'
 import WideHoldCard from './shared/WideHoldCard'
 import {
-  cadenceText, describePayoutEvent, moneyText, payDateLong, payDateShort, relativeDay,
+  cadenceText, describePayoutEvent, moneyText, paidByText, payDateLong, payDateShort, relativeDay,
   PAYOUT_BLUE, PAYOUT_EVENT_LABEL, PAYOUT_GREEN, PAYOUT_ORANGE, PAYOUT_RED, transferKindLabel, whenText,
 } from '../lib/payoutText'
 
@@ -378,7 +378,7 @@ function PaidTable({ data, onOpen, onOpenClient, onOpenTeamMember }) {
                 <td style={tdStyle}>{transferKindLabel(p.kind, p.recipient_type === 'mothership')}<div style={{ fontSize: '11px', color: 'var(--wig-muted)' }}>{p.strategy_name}</div></td>
                 <td style={{ ...tdStyle, fontWeight: 600 }}>${moneyText(p.amount)}</td>
                 <td style={{ ...tdStyle, whiteSpace: 'normal' }}>
-                  {p.check_number && <div style={{ fontSize: '12px', color: 'var(--wig-ink)', fontWeight: 600 }}>By check #{p.check_number}</div>}
+                  {p.check_number && <div style={{ fontSize: '12px', color: 'var(--wig-ink)', fontWeight: 600 }}>{paidByText({ rev_check_number: p.check_number, rev_paid_by: p.paid_by }).replace(/^by /, 'By ')}</div>}
                   {p.early_at
                     ? <span style={{ fontSize: '12px', color: PAYOUT_ORANGE, fontWeight: 600 }}>Paid early by {p.early_by}</span>
                     : <span style={{ fontSize: '12px', color: 'var(--wig-muted)' }}>{p.pay_date ? `On its pay date (${payDateShort(p.pay_date)})` : 'Paid on clearing'}</span>}

@@ -126,7 +126,9 @@ export function describePayoutEvent(e, nameOf = (x) => x) {
     case 'refunded':
       return `Refunded by ${who}${e.reason ? `: "${e.reason}"` : ''}. Nothing will be paid out on this payment.`
     case 'check_recorded':
-      return `Paid by check #${e.detail?.check_number ?? '—'}, dated ${payDateLong(e.to_date)}. Recorded by ${who}.`
+      return e.detail?.paid_by === 'ach'
+        ? `Paid by ACH${e.detail?.check_number && String(e.detail.check_number).toUpperCase() !== 'ACH' ? `, reference ${e.detail.check_number}` : ''}, sent ${payDateLong(e.to_date)}. Recorded by ${who}.`
+        : `Paid by check #${e.detail?.check_number ?? '—'}, dated ${payDateLong(e.to_date)}. Recorded by ${who}.`
     case 'schedule_changed': {
       const n = Number(e.detail?.redated ?? 0)
       return `Payout schedule changed by ${who}. ${n === 0 ? 'No waiting payments changed date.' : `${n} waiting ${n === 1 ? 'payment' : 'payments'} moved to a new date.`}`
@@ -173,4 +175,12 @@ export const PAYOUT_EVENT_LABEL = {
   check_recorded: 'Check recorded',
   refunded: 'Refunded',
   transfer: 'Transfer',
+}
+
+// How a recorded share was paid (migration 127): a check, or an ACH from IAG's
+// bank. "ACH" alone is what the server stores when no reference was given.
+export function paidByText(payment) {
+  const ref = String(payment.rev_check_number || '').trim()
+  if (payment.rev_paid_by === 'ach') return ref && ref.toUpperCase() !== 'ACH' ? `by ACH, reference ${ref}` : 'by ACH'
+  return `by check #${ref}`
 }
