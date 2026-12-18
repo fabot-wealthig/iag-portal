@@ -29,11 +29,24 @@ function ertSplitFor(strategy, affiliatedPct, member) {
 const splitCoiLabel = (split) => `COI share, paid directly (${pctText(split.coiPct)})`
 const splitErtLabel = (split) => `ERT's share (${pctText(split.ertPct)}), paid outside the portal`
 
+// VFO (46) is paid exactly what ERT (1) is on its own COIs (IAG, 2026-12-18): the
+// flat Path A share and LEOS's affiliated processing fee, the backend's
+// `pathAMothership`. Only ERT's COIs go "Via ERT"; a VFO COI's share follows its
+// payout method (Paid outside the portal), and the ERT split is ERT's alone.
+const ERT_MOTHERSHIP = 1
+const VFO_MOTHERSHIP = 46
+const pathAMothership = (n) => n === ERT_MOTHERSHIP || n === VFO_MOTHERSHIP
+const methodNote = (member) => member.payout_method === 'iag' ? ' — kept by IAG' : member.payout_method === 'outside' ? ' — paid outside the portal' : ''
+const affiliatedLabel = (member, pct) => member.mothership_number === VFO_MOTHERSHIP
+  ? `VFO share (${pctText(pct)})${methodNote(member)}`
+  : `ERT affiliated share (${pctText(pct)})`
+
 // DISPLAY ONLY: nothing computed here is sent. The waterfall is derived
 // server-side from the strategy rules when the payment clears, so this must
 // mirror those rules rather than replace them.
 export function computePreview(strategy, member, offset, fee, legalWaived) {
-  const affiliated = member.mothership_number === 1
+  const affiliated = pathAMothership(member.mothership_number)
+  const viaErtM = member.mothership_number === ERT_MOTHERSHIP
   const processingPct = Number(affiliated ? strategy.processing_pct_affiliated : strategy.processing_pct_unaffiliated) || 0
   const adminPct = Number(strategy.admin_fee_pct) || 0
   // Waived means this payment's legal line is zero; the strategy's flat fee is
@@ -58,7 +71,7 @@ export function computePreview(strategy, member, offset, fee, legalWaived) {
   const level = String(member.coi_level ?? '')
   const affiliatedPct = Number(strategy.affiliated_share_pct) || 0
   // The split leaves ERT's processing fee where it is; only the pool divides.
-  const split = affiliated ? ertSplitFor(strategy, affiliatedPct, member) : null
+  const split = viaErtM ? ertSplitFor(strategy, affiliatedPct, member) : null
   const coiPct = split ? split.coiPct : affiliated ? affiliatedPct : (Number((strategy.level_percentages || {})[level]) || 0)
   const coiShare = round2(pool * coiPct / 100)
   const ertShare = split ? (pool > 0 ? round2(pool * split.ertPct / 100) : 0) : null
@@ -72,15 +85,15 @@ export function computePreview(strategy, member, offset, fee, legalWaived) {
     legal,
     legalLabel: legalWaived ? 'Legal opinion letter (waived)' : 'Legal opinion letter',
     processing,
-    processingLabel: `ERT processing fee (${pctText(processingPct)} after hard costs, ${affiliated ? 'affiliated' : 'unaffiliated'})`,
+    processingLabel: `${member.mothership_number === VFO_MOTHERSHIP ? 'VFO' : 'ERT'} processing fee (${pctText(processingPct)} after hard costs, ${affiliated ? 'affiliated' : 'unaffiliated'})`,
     pool,
     coiShare,
     coiLabel: split
       ? splitCoiLabel(split)
       : affiliated
-      ? `ERT affiliated share (${pctText(affiliatedPct)})`
-      : `COI share (Level ${level || '—'}, ${pctText(coiPct)})${member.payout_method === 'iag' ? ' — kept by IAG' : member.payout_method === 'outside' ? ' — paid outside the portal' : ''}`,
-    viaErt: affiliated && !split,
+      ? affiliatedLabel(member, affiliatedPct)
+      : `COI share (Level ${level || '—'}, ${pctText(coiPct)})${methodNote(member)}`,
+    viaErt: viaErtM && !split,
     ertShare: ertShare && ertShare > 0 ? ertShare : null,
     ertLabel: split ? splitErtLabel(split) : '',
     net: round2(pool - coiShare - (ertShare || 0)),
@@ -177,10 +190,11 @@ export function computeFeePctWaterfallPreview(strategy, member, fee) {
   const attorneyFee = round2(fee * attorneyPct / 100)
   const pool = round2(fee - attorneyFee)
 
-  const affiliated = member.mothership_number === 1 && strategy.affiliated_via_ert === true
+  const affiliated = pathAMothership(member.mothership_number) && strategy.affiliated_via_ert === true
+  const viaErtM = affiliated && member.mothership_number === ERT_MOTHERSHIP
   const level = String(member.coi_level ?? '')
   const affiliatedPct = Number(strategy.affiliated_share_pct) || 0
-  const split = affiliated ? ertSplitFor(strategy, affiliatedPct, member) : null
+  const split = viaErtM ? ertSplitFor(strategy, affiliatedPct, member) : null
   const coiPct = split ? split.coiPct : affiliated ? affiliatedPct : (Number((strategy.level_percentages || {})[level]) || 0)
   // A pool of nothing has nothing to share; a negative one would read as the
   // COI owing money back.
@@ -196,9 +210,9 @@ export function computeFeePctWaterfallPreview(strategy, member, fee) {
     coiLabel: split
       ? splitCoiLabel(split)
       : affiliated
-      ? `ERT affiliated share (${pctText(affiliatedPct)})`
-      : `COI share (Level ${level || '—'}, ${pctText(coiPct)})${member.payout_method === 'iag' ? ' — kept by IAG' : member.payout_method === 'outside' ? ' — paid outside the portal' : ''}`,
-    viaErt: affiliated && !split,
+      ? affiliatedLabel(member, affiliatedPct)
+      : `COI share (Level ${level || '—'}, ${pctText(coiPct)})${methodNote(member)}`,
+    viaErt: viaErtM && !split,
     ertShare: ertShare && ertShare > 0 ? ertShare : null,
     ertLabel: split ? splitErtLabel(split) : '',
     net: round2(pool - coiShare - (ertShare || 0)),
@@ -289,10 +303,11 @@ export function computeProviderPreview(strategy, member, inputs) {
   // 831(b) and Cost Segregation pay every COI on the ladder, ERT-affiliated or
   // not, so the mothership alone does not decide this.
   const direct = excluded ? null : mothershipShare(rules, member.mothership_number, pool)
-  const affiliated = !excluded && !direct && member.mothership_number === 1 && strategy.affiliated_via_ert === true
+  const affiliated = !excluded && !direct && pathAMothership(member.mothership_number) && strategy.affiliated_via_ert === true
+  const viaErtM = affiliated && member.mothership_number === ERT_MOTHERSHIP
   const level = String(member.coi_level ?? '')
   const affiliatedPct = Number(waived ? rules.affiliated_share_pct_fee_waived : strategy.affiliated_share_pct) || 0
-  const split = affiliated ? ertSplitFor(strategy, affiliatedPct, member) : null
+  const split = viaErtM ? ertSplitFor(strategy, affiliatedPct, member) : null
   const coiPct = excluded ? 0 : split ? split.coiPct : affiliated ? affiliatedPct : (Number((strategy.level_percentages || {})[level]) || 0)
   const mothershipLabel = member.mothership_number === 1 ? 'ERT' : `mothership ${member.mothership_number}`
   // A pool of nothing has nothing to share; a negative one would read as the
@@ -319,9 +334,9 @@ export function computeProviderPreview(strategy, member, inputs) {
       : split
         ? splitCoiLabel(split)
       : affiliated
-        ? `ERT affiliated share (${pctText(affiliatedPct)})`
-        : `COI share (Level ${level || '—'}, ${pctText(coiPct)})${member.payout_method === 'iag' ? ' — kept by IAG' : member.payout_method === 'outside' ? ' — paid outside the portal' : ''}`,
-    viaErt: affiliated && !split,
+        ? affiliatedLabel(member, affiliatedPct)
+        : `COI share (Level ${level || '—'}, ${pctText(coiPct)})${methodNote(member)}`,
+    viaErt: viaErtM && !split,
     ertShare: ertShare && ertShare > 0 ? ertShare : null,
     ertLabel: split ? splitErtLabel(split) : '',
     net: round2(pool - coiShare - (ertShare || 0)),
