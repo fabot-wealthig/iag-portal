@@ -8,6 +8,46 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-18 — VFO paid as ERT, Timothy under ERT, GFX and VFO COIs paid by hand, OG Planning Fee, checks batched and ACH
+
+Backend v150–v151 (`utils/revenue-waterfall.ts`, `utils/payment-steps.ts`, `utils/refund.ts`, `actions/payouts/record-check.ts`,
+`utils/payout-statements.ts`, `actions/payouts/load.ts`, `actions/payments/revenue-share.ts`), migrations 121–127, frontend
+`revenuePreview.js`, `TaxStrategiesPanel.jsx`, `PayoutCard.jsx`, `PaymentDetail.jsx`, `PayoutsPanel.jsx`, `lib/payoutText.js`.
+
+- **Why:** two emails from Brittany (IAG). 2026-12-16: every VFO COI is paid by VFO, not by the portal. 2026-12-18: six
+  asks (VFO's fees, Timothy, his clients, Carson's Stripe, GFX, the Oil & Gas name), then paper checks and Searle Hart by ACH.
+- **Nine VFO COIs Paid outside the portal** (migration 121, applied 2026-12-16 on an earlier branch, folded in here): 46.2.0192,
+  0203–0207, 46.3.0208, 46.2.0219, 46.2.0226 to payout method `outside`, the same as saving each on the COI form; no share of
+  theirs had been sent. Jeffery Hill 46.2.0228, added after, followed (migration 123, Brittany: like every VFO advisor).
+- **VFO paid the same as ERT** (v150, migration 126): `pathAMothership` (1 or 46) in `revenue-waterfall.ts` and its mirror in
+  `revenuePreview.js`. A VFO COI takes ERT's flat Path A share (60% Boxhouse / Closehaul / MDCD / NBDT, 50% LEOS / LEOS V2)
+  and on LEOS the affiliated 10% processing fee, which is VFO's: `client_payments.processing_fee_payer` "VFO", the step "VFO
+  processing fee paid", ERT nothing on that payment. Only ERT's COIs go `Via ERT` or take the ERT split; a VFO share follows
+  its payout method (Paid outside). Film, R&D and OG Planning Fee exclude ERT only, so VFO stays on the ladder there (open
+  question for Brittany). Stamped at clearing, so only payments clearing from v150 on; one unpaid VFO LEOS was waiting.
+  Tax Strategies says so on the five Path A cards and LEOS's processing step.
+- **Timothy Sanchez-Mustapha** (migration 122): his new profile had been made under mothership 108 (immutable), so it was
+  recreated as 1.2.0229 under ERT on his own firm (which keeps its Stripe account) with the ERT split on, like Tax Smart.
+  108.2.0227 and mothership 108 deleted, 0227 never reissued. Deborah Moerland (1.2.0111-002 → 1.2.0229-001) and Nate Miller
+  (1.2.0111-003 → 1.2.0229-002) moved from LifePlan Tax; their held $900 / $1,200 shares now go to him. His Stripe setup
+  is not finished (no terms, no bank), so they will hold until it is.
+- **GFX paid by hand** (migration 124, v150 wording): both GFX payees inactive, `admin_fee_payee_id` cleared on the 26 live
+  LEOS rows not yet paid (none had a transfer); the step reads "Pay administration fee outside the portal".
+- **Oil & Gas renamed OG Planning Fee** (migration 125): the strategy's name and explainer and the one uninvoiced fee line;
+  the two already invoiced keep their printed wording.
+- **Checks batched and ACH** (v151, migration 127, `client_payments.rev_paid_by`): Record check no longer emails the COI at
+  once; the morning run sends one statement per COI for everything recorded since their last, as Pay now since v146.
+  The form is **Record check or ACH**: a check needs its number; an ACH (sent from IAG's bank, Searle Hart) takes an optional
+  reference, "ACH" stored when none, so `rev_check_number` stays filled for the refund and exception guards. The statement
+  says "sent by ACH bank transfer … Please allow 1–3 business days" (wording Jake approved).
+- **Carson Grover's Stripe** (no portal change): his Express account paid out to Innovation Consulting's Chase ••7703 (he
+  onboarded while signed into IAG's Stripe, GOTCHA #68); he replaced it with Chase ••2217 on 2026-12-18. $6,147.50 already
+  went to ••7703, owed to him by hand.
+- **Tested** (Jake, sandbox + live reads, 2026-12-18): Timothy's profile, firm and clients; Jeffery Hill; GFX's manual step on
+  a paid LEOS; the rename; a VFO LEOS and Boxhouse previewed and cleared (10% VFO fee, 50% / 60%, not Via ERT) and an ERT
+  client unchanged; a check and an ACH recorded with no email, then one statement carrying both sentences. Smoke passed on
+  v150 and v151.
+
 ## 2026-12-14 — Fixing payouts after a client has paid: Advisor / IS, Kept by IAG at once, a client's COI, partial refunds
 
 Backend v147–v149 (`actions/team/change-payment-team.ts`, `utils/coi-method-now.ts`, `actions/payments/partial-refund.ts`,

@@ -1,7 +1,7 @@
 # FLOW — Provider receipts
 
 How the money Boxhouse, SRA, the MDCD strategy, Closehaul and ERT (for Cost Segregation studies, Film
-Deduction, R&D Credits and Oil & Gas) pay IAG is recorded, split across the clients it covered, and paid out to those clients' COIs. Spans the
+Deduction, R&D Credits and OG Planning Fee) pay IAG is recorded, split across the clients it covered, and paid out to those clients' COIs. Spans the
 **Tax Strategies** tab (frontend), one authed write and two authed loaders, the `provider_receipts`
 table and the `client_payments` rows that hang off it.
 
@@ -43,7 +43,7 @@ Gas** (`OIL_GAS`, model `hourly_rate`) is ERT paying for the client's chargeable
 `rules.hourly_rate` ($450): the row asks the HOURS, and hours × rate is what it is expected to be worth.
 **Closehaul** (`CLOSEHAUL`, model `event_pct`) asks which event the row records and the amount that
 event is measured by — a Loan pays 2% of the loan amount, a Capital gains event 20% of the interest
-fee, both off `rules.events`. On Film Deduction, R&D Credits and Oil & Gas **ERT is the payer and pays
+fee, both off `rules.events`. On Film Deduction, R&D Credits and OG Planning Fee (key `OIL_GAS`, named "Oil & Gas" until migration 125, 2026-12-18) **ERT is the payer and pays
 an ERT-affiliated COI itself**, so this portal owes them nothing: all three list ERT (mothership 1) in
 `rules.excluded_motherships`, which `computeProviderWaterfall` now reads on a provider row too, FIRST —
 an excluded COI earns 0%, is never on Path A, and lands on the existing `Not Due` state rather than on
@@ -255,7 +255,7 @@ row, shown as such; the pipeline is for work that can still be outstanding.
 - **The receipt screen** (`ProviderReceiptDetail`, behind `load_provider_receipt`) is the hero (the
   amount, with the date, the reference and who recorded it), the back link UNDER it, a **Details**
   card, and a **Clients** table: **Client → that payment**, **COI → the COI profile**, **Basis**
-  (the box label, or the contribution, or the hours as "2.5 hrs" on Oil & Gas, or the event and its
+  (the box label, or the contribution, or the hours as "2.5 hrs" on OG Planning Fee, or the event and its
   base as "Loan $100,000.00" on Closehaul — an em dash on the pass-through strategies, where the
   amount IS the figure and there was never a basis to miss; `PaymentsGrid.basisText` prints the same
   on the payments list), **Expected**, **Amount** — with a muted **"Discount -$X"** sub-line under

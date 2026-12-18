@@ -758,7 +758,7 @@ function waterfallSteps(strategy) {
     },
     {
       title: 'ERT processing fee',
-      body: `The percentage is taken from what remains after the hard costs, not from the whole client fee: ${pctText(strategy.processing_pct_affiliated)} if the COI's mothership is ERT (affiliated), ${pctText(strategy.processing_pct_unaffiliated)} if they belong to any other mothership (unaffiliated).`,
+      body: `The percentage is taken from what remains after the hard costs, not from the whole client fee: ${pctText(strategy.processing_pct_affiliated)} if the COI's mothership is ERT (affiliated), ${pctText(strategy.processing_pct_unaffiliated)} if they belong to any other mothership (unaffiliated). A VFO COI's payment carries the affiliated ${pctText(strategy.processing_pct_affiliated)}, and that fee is VFO's, not ERT's.`,
     },
     {
       title: 'Available Revenue Pool',
@@ -766,7 +766,7 @@ function waterfallSteps(strategy) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}${VFO_PATH_A}`,
       levels: true,
       callout: true,
     },
@@ -860,7 +860,7 @@ function eventPctSteps(strategy, rules) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}${VFO_PATH_A}`,
       levels: true,
       callout: true,
     },
@@ -923,7 +923,7 @@ function feePctWaterfallSteps(strategy, rules) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them — and that share is paid to ERT outside the portal, which then pays the COI; the portal records it and an admin checks it off. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}${VFO_PATH_A}`,
       levels: true,
       callout: true,
     },
@@ -949,7 +949,7 @@ function commissionSteps(strategy, rules) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
+      body: `How the COI is paid depends on their mothership. ERT-affiliated COIs take a flat ${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool — levels do not apply to them. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}${VFO_PATH_A}`,
       levels: true,
       callout: true,
     },
@@ -1002,7 +1002,7 @@ function contributionSteps(strategy, rules, motherships) {
     },
     {
       title: 'COI share',
-      body: `How the COI is paid depends on their mothership. For ERT-affiliated COIs, ERT takes ${Number(strategy.affiliated_share_pct) === Number(rules.affiliated_share_pct_fee_waived) ? `${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool whether or not the implementation fee is waived` : `${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool when the implementation fee is charged and ${pctText(rules.affiliated_share_pct_fee_waived)} when it is waived`}, paid outside the portal. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}`,
+      body: `How the COI is paid depends on their mothership. For ERT-affiliated COIs, ERT takes ${Number(strategy.affiliated_share_pct) === Number(rules.affiliated_share_pct_fee_waived) ? `${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool whether or not the implementation fee is waived` : `${pctText(strategy.affiliated_share_pct)} of the Available Revenue Pool when the implementation fee is charged and ${pctText(rules.affiliated_share_pct_fee_waived)} when it is waived`}, paid outside the portal. Every other COI earns the percentage set by their level at the time of payment, transferred to their payout account.${ertSplitText(strategy)}${VFO_PATH_A}`,
       levels: true,
       chips: directChips(rules, motherships).length > 0 ? directChips(rules, motherships) : undefined,
       note: directChips(rules, motherships).length > 0 ? DIRECT_NOTE : undefined,
@@ -1104,6 +1104,9 @@ function ertSplitText(strategy) {
     ? ` A firm IAG pays directly (set on the firm) is paid ${pctText(coi)} of the pool by transfer, and ERT ${pctText(ert)} outside the portal; an admin checks off ERT's share.`
     : ` A firm IAG pays directly (set on the firm) is paid ${pctText(coi)} of the pool by transfer, and ERT nothing of the pool.`
 }
+
+// VFO (IAG, 2026-12-18): paid exactly what ERT is on its own COIs, on every Path A strategy.
+const VFO_PATH_A = " VFO's COIs take the same flat share as ERT's; it is paid to VFO outside the portal, which pays the COI, and an admin checks it off."
 
 function NumField({ label, value, onChange, money }) {
   return (

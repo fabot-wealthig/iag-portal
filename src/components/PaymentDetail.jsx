@@ -11,7 +11,7 @@ import TeamSharesCard from './TeamSharesCard'
 import { buttonStyle, withBusy } from './shared/actionStyles'
 import { AddRecipientSelect, RecipientChip } from './shared/NotificationPickers'
 import { payoutPillFor } from './shared/PayoutPill'
-import { payDateShort, PAYOUT_BLUE } from '../lib/payoutText'
+import { paidByText, payDateShort, PAYOUT_BLUE } from '../lib/payoutText'
 import { teamLabel, useTeamRoster } from './shared/TeamPicker'
 
 const sectionStyle = { background: 'var(--wig-card)', border: '1px solid var(--wig-border-soft)', borderRadius: '16px', boxShadow: 'var(--wig-shadow-card)', padding: '24px', marginBottom: '20px' }
@@ -588,7 +588,7 @@ function PaymentScreen({ paymentId, onBack, backLabel = '← Back to payments', 
           <Field label="Net profit pool" value={payment.net_profit_pool == null ? null : `$${moneyText(payment.net_profit_pool)}`} />
           <Field label="Payout" value={payoutPillFor({ ...payment, cleared, share_payout: ['scheduled', 'on_hold'].includes(payment.payout?.status) ? payment.payout.status : null, payout_rest: payment.payout?.trouble || (payment.payout?.status && !(payment.payout?.pending || []).includes('rev_share') ? payment.payout.status : null), payout_due_on: payment.payout?.due_on })?.label} />
           <Field label="Transfer id" value={payment.rev_transfer_id} />
-          {payment.rev_check_number && <Field label="Check number" value={payment.rev_check_number} />}
+          {payment.rev_check_number && <Field label="Paid outside Stripe" value={paidByText(payment).replace(/^by /, 'By ')} />}
           <Field label="Stripe sandbox" value={payment.sandbox ? 'Yes' : 'No'} />
           {payment.stripe_customer_id && (
             <Field label="Stripe customer" value={

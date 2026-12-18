@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { callApi } from '../lib/api'
 import PayoutPill from './shared/PayoutPill'
 import {
-  describePayoutEvent, moneyText, payDateLong, payDateShort, payoutEventColor, relativeDay,
+  describePayoutEvent, moneyText, paidByText, payDateLong, payDateShort, payoutEventColor, relativeDay,
   PAYOUT_GREEN, PAYOUT_ORANGE, PAYOUT_RED, TRANSFER_KIND_LABEL, transferKindLabel, whenText,
 } from '../lib/payoutText'
 import { buttonStyle, primaryButtonStyle, withBusy } from './shared/actionStyles'
@@ -26,7 +26,7 @@ function transferLine(payment, kind) {
   // detail says only that a Stripe-paid team share is still owed.
   if (kind === 'team_share') return { kind, amount: null, state: null, to: 'the team by Stripe transfer' }
   if (kind === 'rev_share') {
-    return { kind, amount: payment.coi_share_amount, state: payment.rev_paid, label: transferKindLabel(kind, payment.share_mothership), to: payment.share_mothership?.name || (payment.coi_payout_method === 'check' ? 'the COI, by check' : 'the COI') }
+    return { kind, amount: payment.coi_share_amount, state: payment.rev_paid, label: transferKindLabel(kind, payment.share_mothership), to: payment.share_mothership?.name || (payment.coi_payout_method === 'check' ? 'the COI, by check or ACH' : 'the COI') }
   }
   return {
     kind,
@@ -39,7 +39,7 @@ function transferLine(payment, kind) {
 // What already went out, for a payment the schedule has nothing left to send.
 function paidLines(payment) {
   const out = []
-  if (payment.rev_paid === 'succeeded') out.push({ kind: 'rev_share', label: transferKindLabel('rev_share', payment.share_mothership), amount: payment.coi_share_amount, at: payment.rev_completed_at, to: payment.share_mothership ? payment.share_mothership.name : payment.rev_check_number ? `the COI, by check #${payment.rev_check_number}` : 'the COI' })
+  if (payment.rev_paid === 'succeeded') out.push({ kind: 'rev_share', label: transferKindLabel('rev_share', payment.share_mothership), amount: payment.coi_share_amount, at: payment.rev_completed_at, to: payment.share_mothership ? payment.share_mothership.name : payment.rev_check_number ? `the COI, ${paidByText(payment)}` : 'the COI' })
   for (const kind of ['legal_fee', 'admin_fee']) {
     if (payment[`${kind}_paid`] === 'succeeded') {
       out.push({ kind, amount: payment[`${kind}_amount`], at: payment[`${kind}_paid_at`], to: payment[`${kind}_payee_name`] || 'the payee' })
@@ -57,11 +57,6 @@ function paidLines(payment) {
  * Writes are never retried (lib/api.js), and each asks for a confirmation
  * first: these are the controls that move or stop money.
  */
-// The money went; only the email did not (utils/payout-statements.ts retries it).
-function statementWarning(reason) {
-  return `Paid, but the payout statement could not be sent${reason ? `: ${String(reason).replace(/\.$/, '')}` : ''}. It will retry on the next morning run, or press Send revenue share email.`
-}
-
 // `children`: drawn under the history, inside this card (the Team shares table).
 export default function PayoutCard({ payment, admins = [], onApply, children }) {
   const payout = payment.payout || {}
@@ -70,6 +65,7 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
   const [note, setNote] = useState('')
   const [checkNumber, setCheckNumber] = useState('')
   const [checkDate, setCheckDate] = useState('')
+  const [paidBy, setPaidBy] = useState('check') // 'check' | 'ach'
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -84,8 +80,9 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
   const pendingTotal = pending.reduce((s, l) => s + (Number(l.amount) || 0), 0)
   const today = payout.today || new Date().toISOString().slice(0, 10)
 
-  // A COI paid by paper check: the share is settled by recording the check, not
-  // by a transfer, so "Record check" stands where Pay now would for that share.
+  // A COI paid by paper check or by ACH from IAG's bank: the share is settled by
+  // recording it, not by a transfer, so "Record check or ACH" stands where Pay
+  // now would for that share.
   const byCheck = payment.coi_payout_method === 'check' && pending.some(l => l.kind === 'rev_share')
   // A due payout that cannot go out on its own: the COI's share, or (payout.trouble,
   // from the server) a payee fee or team share, failed or with no payout account.
@@ -96,7 +93,7 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
   // share has nothing for it to send.
   const canPayNow = !byCheck || pending.some(l => l.kind !== 'rev_share')
 
-  function openMode(m) { setMode(m); setNote(''); setCheckNumber(''); setCheckDate(today); setError(''); setMessage(''); setWarning('') }
+  function openMode(m) { setMode(m); setNote(''); setCheckNumber(''); setCheckDate(today); setPaidBy('check'); setError(''); setMessage(''); setWarning('') }
 
   async function submit() {
     setBusy(true); setError(''); setMessage(''); setWarning('')
@@ -140,12 +137,11 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
         res = await callApi('set_payout_hold', { payment_id: payment.id, hold: true, reason: note.trim() })
         setMessage('On hold. Nothing on this payment will be paid until the hold is released.')
       } else if (mode === 'check') {
-        if (!checkNumber.trim()) { setError('Enter the check number.'); setBusy(false); return }
-        res = await callApi('record_check_payment', { payment_id: payment.id, check_number: checkNumber.trim(), paid_on: checkDate || undefined })
-        setMessage(res.check?.email_to
-          ? `Check #${checkNumber.trim()} recorded. The share is paid and the COI's payout statement is ${res.check.emailed ? 'sent' : 'drafted'} to ${res.check.email_to}.`
-          : `Check #${checkNumber.trim()} recorded. The share is paid.`)
-        if (!res.check?.email_to && res.check?.email_error) setWarning(statementWarning(res.check.email_error))
+        if (paidBy === 'check' && !checkNumber.trim()) { setError('Enter the check number.'); setBusy(false); return }
+        res = await callApi('record_check_payment', { payment_id: payment.id, paid_by: paidBy, check_number: checkNumber.trim() || undefined, paid_on: checkDate || undefined })
+        // No statement from this press (v151, IAG 2026-12-18): the morning run
+        // sends one per COI for everything recorded since their last.
+        setMessage(`${paidBy === 'ach' ? 'ACH' : `Check #${checkNumber.trim()}`} recorded. The share is paid. The COI's payout statement goes out on the next morning run, with anything else paid to them today in the same email.`)
       } else if (mode === 'release') {
         res = await callApi('set_payout_hold', { payment_id: payment.id, hold: false, reason: note.trim() || undefined })
         setMessage(`Hold released. This payment now pays ${payDateLong(res?.payment?.payout?.due_on)}.`)
@@ -251,7 +247,7 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
       {/* ─── The two controls ───────────────────────────────────────────── */}
       {status && pending.length > 0 && mode === null && (
         <div style={{ display: 'flex', gap: '10px', marginTop: '18px', flexWrap: 'wrap' }}>
-          {byCheck && <button type="button" style={buttonStyle} onClick={() => openMode('check')}>Record check</button>}
+          {byCheck && <button type="button" style={buttonStyle} onClick={() => openMode('check')}>Record check or ACH</button>}
           {canPayNow && <button type="button" style={buttonStyle} onClick={() => openMode('pay_now')}>Pay now</button>}
           {status === 'on_hold'
             ? <button type="button" style={buttonStyle} onClick={() => openMode('release')}>Release hold</button>
@@ -265,17 +261,23 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
             {mode === 'pay_now' && (pending.some(l => l.amount == null) ? 'Send these payouts now?' : `Send $${moneyText(pendingTotal)} now?`)}
             {mode === 'hold' && 'Put this payout on hold?'}
             {mode === 'release' && 'Release the hold?'}
-            {mode === 'check' && 'Record the check'}
+            {mode === 'check' && (paidBy === 'ach' ? 'Record the ACH' : 'Record the check')}
           </div>
           <div style={{ fontSize: '13px', color: 'var(--wig-ink)', marginBottom: '10px' }}>
             {mode === 'pay_now' && <>This sends {pending.map(l => `${(l.label || TRANSFER_KIND_LABEL[l.kind]).toLowerCase()} to ${l.to}`).join(', ')} immediately{status === 'scheduled' ? `, instead of on ${payDateLong(payout.due_on)}` : ''}{status === 'on_hold' ? ' and lifts the hold' : ''}. It cannot be undone. The payout statement email waits for the next morning run, so everything paid today goes in one email per person.</>}
             {mode === 'hold' && <>Nothing on this payment will be paid, on {payDateShort(payout.due_on)} or any later run, until someone releases the hold. A reason is required.</>}
             {mode === 'release' && <>It will pay on {payDateLong(payout.due_on)} if that date is still ahead; if it has passed, on the next pay date after today.</>}
-            {mode === 'check' && <>Once the check is mailed: this marks the COI's ${moneyText(pending.find(l => l.kind === 'rev_share')?.amount)} share as paid and emails them their revenue share notice.</>}
+            {mode === 'check' && <>Once the {paidBy === 'ach' ? 'ACH is sent from the bank' : 'check is mailed'}: this marks the COI's ${moneyText(pending.find(l => l.kind === 'rev_share')?.amount)} share as paid. Their payout statement goes out on the next morning run, so everything recorded for them today is in one email.</>}
           </div>
           {mode === 'check' ? (
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <input value={checkNumber} onChange={e => setCheckNumber(e.target.value)} maxLength={40} placeholder="Check number (required)"
+              <select value={paidBy} onChange={e => setPaidBy(e.target.value)} aria-label="Paid by"
+                style={{ ...textareaStyle, minHeight: 0, width: '130px' }}>
+                <option value="check">Check</option>
+                <option value="ach">ACH</option>
+              </select>
+              <input value={checkNumber} onChange={e => setCheckNumber(e.target.value)} maxLength={40}
+                placeholder={paidBy === 'ach' ? 'ACH reference (optional)' : 'Check number (required)'}
                 style={{ ...textareaStyle, minHeight: 0, flex: 1, minWidth: '180px' }} />
               <input type="date" value={checkDate} onChange={e => setCheckDate(e.target.value)}
                 style={{ ...textareaStyle, minHeight: 0, width: '170px' }} />
@@ -287,7 +289,7 @@ export default function PayoutCard({ payment, admins = [], onApply, children }) 
           )}
           <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
             <button type="button" disabled={busy} onClick={submit} style={withBusy(primaryButtonStyle, busy)}>
-              {busy ? 'Working...' : mode === 'pay_now' ? 'Yes, pay now' : mode === 'hold' ? 'Place hold' : mode === 'check' ? 'Record check' : 'Release hold'}
+              {busy ? 'Working...' : mode === 'pay_now' ? 'Yes, pay now' : mode === 'hold' ? 'Place hold' : mode === 'check' ? (paidBy === 'ach' ? 'Record ACH' : 'Record check') : 'Release hold'}
             </button>
             <button type="button" disabled={busy} onClick={() => setMode(null)} style={withBusy(buttonStyle, busy)}>Cancel</button>
           </div>

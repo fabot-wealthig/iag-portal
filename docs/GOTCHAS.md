@@ -1159,3 +1159,12 @@ whether it is void.
 refund rewrote the shares while the key stayed the same, so the card showed the old figures until F5 (caught in the 2026-12-14
 test). **Fix:** anything new that rewrites team shares goes into that key (it now carries `partial_refund_status` and
 `net_profit_pool`).
+
+## #68 — Stripe Connect onboarding reuses the bank of the Stripe account you are signed into
+
+Carson Grover opened his own Express onboarding link while signed into IAG's (Innovation Consulting's) Stripe in the same
+browser. Stripe offered that account's saved bank, it became his payout account, and his shares paid out daily into
+Innovation Consulting's Chase ••7703 ($6,147.50 before anyone noticed, 2026-12-18). Entering a new bank afterwards did not
+change it; replacing it in his Express login and removing ••7703 did. **Fix:** the person opens the setup link, and the Express login
+(https://connect.stripe.com/express_login), in a private window signed into nothing; check the connected account's
+**External accounts** in IAG's Dashboard (Connect → the account) before releasing held shares to it.
