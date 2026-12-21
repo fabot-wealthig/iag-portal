@@ -8,6 +8,16 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-21 — OG Planning Fee renamed Consulting Fee
+
+Migration 128 (`20261221120000_consulting_fee_rename`), data only, no code or deploy.
+
+- **Why:** Brittany (IAG) asked for the name "Consulting Fee".
+- **What:** as migration 125 did: `strategies.name` and the two explainer lines (every screen, email and new document reads the
+  name); the key stays `OIL_GAS`. The one uninvoiced fee line (33.1.0148-324) reads "Consulting Fee Implementation Fee"; the two
+  already invoiced keep "Oil & Gas Implementation Fee", the words their invoices were sent with.
+- **Checked:** the name, explainer and the three fee lines by SQL; advisor `lints: []`.
+
 ## 2026-12-21 — Paid by Hand (everything paid outside the portal, by who is owed); every list past 1,000 rows
 
 Backend v152–v154 (`actions/payouts/manual.ts`, `utils/manual-payouts.ts`, `utils/read-all.ts` and its ten callers), no migration,

@@ -19,7 +19,7 @@ administration fee to the PAYEES the request named (*Hard costs by transfer*, st
 `flows/hard-cost-payees.md`). The row is now written end to end.
 
 **And a second kind of record shares the pipeline.** On Boxhouse, 831(b), MDCD, Cost Segregation,
-Film Deduction, R&D Credits, OG Planning Fee and Closehaul the client pays the PROVIDER, never this portal — nothing is charged here and nothing is emailed to
+Film Deduction, R&D Credits, Consulting Fee and Closehaul the client pays the PROVIDER, never this portal — nothing is charged here and nothing is emailed to
 the client — and the records are raised by recording the provider's lump sum as a RECEIPT, which is
 its own flow: `docs/flows/provider-receipts.md`. Everything below the Available Revenue Pool is then
 the same code on the same columns. What the two pipelines share is *Provider-funded records*, below;
@@ -68,7 +68,7 @@ raised before the column existed is and what the migration backfilled them to.
   `save_strategy` checks every entry against `motherships` (400 `Unknown mothership number: <n>`),
   deduping and sorting before it stores — a typo there would quietly pay a COI their full share.
   Since chat 14 the rule is not this model's alone: `computeProviderWaterfall` reads the same list,
-  first, on provider rows, where Film Deduction, R&D Credits and OG Planning Fee list ERT because ERT pays
+  first, on provider rows, where Film Deduction, R&D Credits and Consulting Fee list ERT because ERT pays
   those COIs itself; one `validateExcludedMotherships` helper in `save_strategy` checks it on
   `client_fee_pool`, `pass_through` and `hourly_rate`, and requires the array on all three
   (*Provider-funded records*, below).
@@ -1155,7 +1155,7 @@ link is already the first one. An ordinary walk in from COI Search is unchanged.
 - `load_client_payments` and `load_client_payment` both return `pay_url` composed from the token and
   **never the `checkout_token` itself** — the admin screen needs the link, not the secret inside it.
 
-## Provider-funded records — Boxhouse, 831(b), MDCD, Cost Segregation, Film Deduction, R&D Credits, OG Planning Fee, Closehaul
+## Provider-funded records — Boxhouse, 831(b), MDCD, Cost Segregation, Film Deduction, R&D Credits, Consulting Fee, Closehaul
 
 **On eight of the eleven strategies the client never pays through this portal.** They pay the provider —
 Boxhouse, SRA, the MDCD strategy, Closehaul, ERT for a cost segregation study, a film deduction, R&D
@@ -1198,7 +1198,7 @@ What stays true of this flow, and is what the two pipelines share:
   SRA's premium-tiered retention percentage × IAG's 30% first-year / 20% returning cut (two
   roundings, not one — the retention fee is real money SRA keeps before it is a base for anything), or
   a straight 15% of the investment — or, on Cost Segregation, Film Deduction and R&D Credits
-  (`pass_through`), the row's own amount; or, on OG Planning Fee (`hourly_rate`, key `OIL_GAS`), the chargeable hours ×
+  (`pass_through`), the row's own amount; or, on Consulting Fee (`hourly_rate`, key `OIL_GAS`), the chargeable hours ×
   `rules.hourly_rate`; or, on Closehaul (`event_pct`), the base × the chosen event's `pct` (2% of a
   loan amount, 20% of an interest fee): `expectedRevenue`'s third argument is a `baseAmount` that is
   the contribution on 831(b) and MDCD, the event's base on Closehaul and the receipt row's amount on a
@@ -1213,7 +1213,7 @@ What stays true of this flow, and is what the two pipelines share:
   ladder like anyone else (Closehaul, like Boxhouse and MDCD, has a Path A at 60%). **An excluded
   mothership comes before either path**: `computeProviderWaterfall` reads
   `rules.excluded_motherships` first, and a listed mothership's COI earns 0%, is never on Path A, and
-  lands on `Not Due` — ERT on Film Deduction, R&D Credits and OG Planning Fee, where ERT pays its COIs
+  lands on `Not Due` — ERT on Film Deduction, R&D Credits and Consulting Fee, where ERT pays its COIs
   itself and this portal owes them nothing.
 - **The progress list is THREE steps**, not ten: the COI's share, the revenue-share email, the
   internal team share (`providerSteps` in `utils/payment-steps.ts`). The seven client-facing and
@@ -1233,7 +1233,7 @@ What stays true of this flow, and is what the two pipelines share:
   whichever amount actually arrived, because `total_fee` is NULL on a provider row. `email_templates`
   still holds SEVEN rows: this was a rewrite, not an eighth.
 - **What the admin sees.** The payments grid's money columns read **Basis** and **Amount** — Basis is
-  the box label on Boxhouse, the contribution on 831(b) and MDCD, "2.5 hrs" on OG Planning Fee, "Loan
+  the box label on Boxhouse, the contribution on 831(b) and MDCD, "2.5 hrs" on Consulting Fee, "Loan
   $100,000.00" on Closehaul and an em dash on the pass-through strategies,
   Amount is the received revenue or
   the expected one with a muted "expected" beside it — and the status pill is one of two stages of its
