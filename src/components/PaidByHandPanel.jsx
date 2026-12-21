@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { callApi } from '../lib/api'
 import PaymentDetail from './PaymentDetail'
 import { AccountingPills } from './AccountingPaymentsPanel'
@@ -9,11 +9,15 @@ import CoiName, { coiLine } from './shared/CoiName'
 import { FeeLineList } from './shared/FeeLinesField'
 import { sandboxTagStyle } from '../lib/stripeMode'
 import { moneyText, payDateShort, PAYOUT_BLUE, PAYOUT_ORANGE } from '../lib/payoutText'
+import { buttonStyle, errorTextStyle, inputStyle as fieldStyle, okTextStyle, primaryButtonStyle, withBusy } from './shared/actionStyles'
 
 // Accounting → Paid by Hand — everything owed to somebody the portal does not pay
 // itself: ERT, VFO Services, GFX, the law firm, and the COIs paid by check or ACH
 // (Brittany, 2026-12-21). Client Overview's table, banded by WHO IS OWED. A row
-// opens its payment, and checking the step off there is what takes it off here.
+// opens its payment; the box beside it picks it, and the band's bar then checks off
+// everything picked at once (Jake, 2026-12-21: no opening each one). Picking and
+// confirming are two presses because a check-off says money was paid and blocks a
+// refund. It goes through the payment page's own actions, one payment at a time.
 //
 // Each band downloads as a list, so ERT's or VFO's can be sent to Tracy without
 // showing what anybody else is owed.
@@ -21,7 +25,7 @@ import { moneyText, payDateShort, PAYOUT_BLUE, PAYOUT_ORANGE } from '../lib/payo
 // The same key every Accounting panel writes; Portal's nav clears it between them.
 const SELECTED_PAYMENT_KEY = 'wigSelectedPayment'
 const RETURN_TO = 'accounting_by_hand'
-const COLS = 6
+const COLS = 7
 
 const sectionStyle = { background: 'var(--wig-card)', border: '1px solid var(--wig-border-soft)', borderRadius: '16px', boxShadow: 'var(--wig-shadow-card)', padding: '24px', marginBottom: '20px' }
 const inputStyle = { padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--wig-border-strong)', background: 'var(--wig-input)', color: 'var(--wig-ink)', fontSize: '14px', width: '100%', boxSizing: 'border-box', fontFamily: 'Inter, sans-serif' }
@@ -40,6 +44,11 @@ const totalOf = (rows) => rows.reduce((s, r) => s + cents(amountOf(r)), 0) / 100
 const bandKey = (r) => `${r.payee_key}${r.sandbox ? '|sandbox' : ''}`
 const bandName = (r) => `${r.payee_name}${r.sandbox ? ' (Sandbox)' : ''}`
 const forText = (r) => r.items.map(i => i.label).join(', ')
+// A COI's check or ACH is RECORDED (with its number); everything else is checked off.
+const CHECK_STEP = 'rev_share'
+const needsCheck = (r) => r.items.some(i => i.step === CHECK_STEP)
+const pickKey = (r) => `${bandKey(r)}|${r.payment_id}`
+const paymentsText = (n) => `${n} ${n === 1 ? 'payment' : 'payments'}`
 
 /** "12/21/2026" from an Eastern calendar day, never through a timezone. */
 function dayText(day) {
@@ -52,7 +61,7 @@ function bandsOf(rows) {
   const bands = new Map()
   for (const r of rows) {
     const key = bandKey(r)
-    if (!bands.has(key)) bands.set(key, { key, name: bandName(r), payee: r.payee_key, coi: r.payee_kind === 'coi', sandbox: r.sandbox, rows: [] })
+    if (!bands.has(key)) bands.set(key, { key, name: bandName(r), payee: r.payee_key, sandbox: r.sandbox, rows: [] })
     bands.get(key).rows.push(r)
   }
   const rank = (b) => { const i = PARTNER_ORDER.indexOf(b.payee); return i === -1 ? PARTNER_ORDER.length : i }
@@ -107,10 +116,18 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
   const [listFilter, setListFilter] = useState({})
   // Bands start closed, so every total is on one screen; a search or filter opens them.
   const [toggled, setToggled] = useState({})
+  const [picked, setPicked] = useState({})
+  // { band, done, total } while a run is going; then what it did, with its undo.
+  const [run, setRun] = useState(null)
+  const [notice, setNotice] = useState(null)
   const { sort: colSort, onSort } = useHeaderSort()
   const [selectedPaymentId, setSelectedPaymentId] = useState(() => sessionStorage.getItem(SELECTED_PAYMENT_KEY) || null)
 
   useEffect(() => { load() }, [])
+
+  // The result and its Undo sit above a list that may be scrolled far down.
+  const noticeRef = useRef(null)
+  useEffect(() => { if (notice) noticeRef.current?.scrollIntoView({ block: 'center' }) }, [notice])
 
   async function load() {
     try {
@@ -123,6 +140,45 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
       setLoading(false)
     }
   }
+
+  // One write per step, one after another and never retried. A refusal is kept with
+  // its client's name and the rest carry on; the reload then shows what is true.
+  async function runWrites(band, jobs, finish) {
+    setNotice(null)
+    const done = [], failed = new Map()
+    for (let i = 0; i < jobs.length; i++) {
+      setRun({ band, done: i, total: jobs.length })
+      try {
+        await callApi(jobs[i].action, jobs[i].payload)
+        done.push(jobs[i])
+      } catch (err) {
+        // One line per payment, however many of its steps were refused.
+        failed.set(jobs[i].row.payment_id, `${jobs[i].row.client_name || ''} ${jobs[i].row.client_number || ''}: ${err.message}`.trim())
+      }
+    }
+    setPicked({})
+    await load()
+    setRun(null)
+    setNotice({ ...finish(done), problems: [...failed.values()] })
+  }
+
+  function settle(band, rows, check) {
+    const jobs = rows.flatMap(row => row.items.map(i => i.step === CHECK_STEP
+      ? { row, action: 'record_check_payment', payload: { payment_id: row.payment_id, paid_by: check.paidBy, check_number: check.number || undefined, paid_on: check.paidOn || undefined } }
+      : { row, action: 'update_payment_step', payload: { payment_id: row.payment_id, step: i.step, done: true } }))
+    return runWrites(band.key, jobs, (done) => {
+      const n = new Set(done.map(j => j.row.payment_id)).size
+      const undo = done.filter(j => j.action === 'update_payment_step')
+      const recorded = done.length > undo.length
+      return {
+        text: n === 0 ? '' : `${paymentsText(n)} ${recorded ? 'recorded' : 'checked off'} as paid to ${band.name}.${recorded ? ' The payout statement goes out on the next morning run.' : ''}`,
+        // A recorded check has no undo anywhere in the portal; a check-off does.
+        undo: undo.length ? { band, jobs: undo.map(j => ({ ...j, payload: { ...j.payload, done: false } })) } : null,
+      }
+    })
+  }
+
+  const undoLast = ({ band, jobs }) => runWrites(band.key, jobs, (done) => ({ text: done.length ? `Undone. ${paymentsText(new Set(done.map(j => j.row.payment_id)).size)} back on the list for ${band.name}.` : '', undo: null }))
 
   function openPayment(id) {
     setSelectedPaymentId(id)
@@ -186,19 +242,37 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
       ) : (
         <>
           <p style={{ fontSize: '13px', color: 'var(--wig-muted)', margin: '0 0 14px' }}>
-            Cleared payments with money you pay outside the portal. Open a name to see its payments, then a payment to check it off.
+            Cleared payments with money you pay outside the portal. Open a name to see its payments, check the ones you have paid, or click a payment to open it.
           </p>
           <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
             <input type="search" name="search" autoComplete="off" placeholder="Search by client, number, COI, or strategy..."
-              value={search} onChange={e => { setSearch(e.target.value); setToggled({}) }}
+              value={search} onChange={e => { setSearch(e.target.value); setToggled({}); setPicked({}) }}
               style={{ ...inputStyle, flex: 1, minWidth: '220px' }} />
-            <ListFilterButton groups={filterGroups} value={listFilter} onChange={v => { setListFilter(v); setToggled({}) }} />
+            <ListFilterButton groups={filterGroups} value={listFilter} onChange={v => { setListFilter(v); setToggled({}); setPicked({}) }} />
           </div>
+
+          {notice && (
+            <div ref={noticeRef} role="status" style={{ ...sectionStyle, padding: '14px 18px', marginBottom: '16px' }}>
+              {notice.text && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+                  <p style={{ ...okTextStyle, margin: 0 }}>{notice.text}</p>
+                  {notice.undo && <button type="button" disabled={!!run} onClick={() => undoLast(notice.undo)} style={{ ...withBusy(buttonStyle, !!run), padding: '6px 12px', fontSize: '12px' }}>Undo</button>}
+                </div>
+              )}
+              {notice.problems.length > 0 && (
+                <div style={{ ...errorTextStyle, margin: notice.text ? '10px 0 0' : 0 }}>
+                  {paymentsText(notice.problems.length)} could not be saved. Anything still on the list below is not checked off.
+                  {notice.problems.map((p, i) => <div key={i}>{p}</div>)}
+                </div>
+              )}
+            </div>
+          )}
 
           <div style={{ overflowX: 'auto', border: '1px solid var(--wig-border-soft)', borderRadius: '14px', background: 'var(--wig-card)', boxShadow: 'var(--wig-shadow-card)' }}>
             <table style={tableStyle}>
               <thead>
                 <tr>
+                  <th style={{ ...thStyle, padding: '12px 0 12px 14px', width: '16px' }} aria-label="Paid" />
                   <th style={thStyle}><SortHeader label="Client" sortKey="name" sort={colSort} onSort={onSort} /></th>
                   <th style={thStyle}><SortHeader label="COI" sortKey="coi" sort={colSort} onSort={onSort} /></th>
                   <th style={thStyle}><SortHeader label="Strategy" sortKey="strategy" sort={colSort} onSort={onSort} /></th>
@@ -215,9 +289,13 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
                 )}
                 {bands.map(b => (
                   <Fragment key={b.key}>
-                    <Band band={b} filtered={narrowed} open={isOpen(b)} onToggle={() => setToggled(t => ({ ...t, [b.key]: !isOpen(b) }))} />
+                    <Band band={b} filtered={narrowed} open={isOpen(b)} onToggle={() => setToggled(t => ({ ...t, [b.key]: !isOpen(b) }))}
+                      picked={b.rows.filter(r => picked[pickKey(r)])} busy={!!run} run={run?.band === b.key ? run : null}
+                      onPickAll={(on) => setPicked(p => ({ ...p, ...Object.fromEntries(b.rows.map(r => [pickKey(r), on])) }))}
+                      onSettle={(rows, check) => settle(b, rows, check)} />
                     {isOpen(b) && b.rows.map(r => (
-                      <Row key={`${b.key}-${r.payment_id}`} row={r}
+                      <Row key={`${b.key}-${r.payment_id}`} row={r} busy={!!run}
+                        picked={!!picked[pickKey(r)]} onPick={(on) => setPicked(p => ({ ...p, [pickKey(r)]: on }))}
                         onOpen={() => openPayment(r.payment_id)}
                         onOpenClient={onOpenClient && r.coi_member_number ? () => onOpenClient(r.coi_member_number, r.client_id, { returnTo: RETURN_TO }) : undefined}
                         onOpenCoi={onOpenCoi && r.coi_member_number ? () => onOpenCoi(r.coi_member_number, { returnTo: RETURN_TO }) : undefined}
@@ -235,18 +313,23 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
 }
 
 // Who is owed, how many payments, the total, and the list to send them.
-function Band({ band, filtered, open, onToggle }) {
+function Band({ band, filtered, open, onToggle, picked, busy, run, onPickAll, onSettle }) {
+  const all = picked.length === band.rows.length
   return (
+    <>
     <tr>
       <td colSpan={COLS} style={bandStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <input type="checkbox" checked={all} disabled={busy} aria-label={`Select every payment for ${band.name}`} title="Select all"
+            ref={el => { if (el) el.indeterminate = picked.length > 0 && !all }}
+            onChange={e => { onPickAll(e.target.checked); if (e.target.checked && !open) onToggle() }} style={boxStyle(busy)} />
           <button type="button" onClick={onToggle} aria-expanded={open}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '9px', padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'Inter, sans-serif', color: 'var(--wig-heading)', fontSize: '14px', fontWeight: 800, textAlign: 'left' }}>
             <span aria-hidden style={{ fontSize: '10px', width: '10px', color: 'var(--wig-muted)' }}>{open ? '▼' : '▶'}</span>
             {band.name}
           </button>
           <span style={{ fontSize: '12px', color: 'var(--wig-muted)' }}>
-            {band.coi ? 'Check or ACH · ' : ''}{band.rows.length} {band.rows.length === 1 ? 'payment' : 'payments'}
+            {band.rows.some(needsCheck) ? 'Check or ACH · ' : ''}{paymentsText(band.rows.length)}
           </span>
           <span style={{ marginLeft: 'auto', fontSize: '15px', fontWeight: 800, color: PAYOUT_ORANGE, fontVariantNumeric: 'tabular-nums' }}>${moneyText(totalOf(band.rows))}</span>
           <button type="button" onClick={() => downloadBand(band, filtered)} title={filtered ? 'Download only the payments showing. Clear the search and filters for the full list.' : `Download what ${band.name} is owed as a spreadsheet`}
@@ -256,15 +339,88 @@ function Band({ band, filtered, open, onToggle }) {
         </div>
       </td>
     </tr>
+    {(picked.length > 0 || run) && (
+      <tr>
+        <td colSpan={COLS} style={{ ...bandStyle, background: 'var(--wig-tint)' }}>
+          {run
+            ? <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--wig-ink)' }}>Saving {run.done + 1} of {run.total}. Keep this page open.</span>
+            : <SettleBar band={band} rows={picked} busy={busy} onClear={() => onPickAll(false)} onSettle={onSettle} />}
+        </td>
+      </tr>
+    )}
+    </>
   )
 }
 
-function Row({ row, onOpen, onOpenClient, onOpenCoi }) {
+const boxStyle = (busy) => ({ width: '16px', height: '16px', margin: 0, accentColor: '#1D64A8', cursor: busy ? 'not-allowed' : 'pointer', flexShrink: 0 })
+const smallField = { ...fieldStyle, width: 'auto', padding: '8px 10px', fontSize: '13px' }
+
+// What is picked in one band, and the two presses that settle it.
+function SettleBar({ band, rows, busy, onClear, onSettle }) {
+  const [confirming, setConfirming] = useState(false)
+  const [paidBy, setPaidBy] = useState('check')
+  const [number, setNumber] = useState('')
+  const [paidOn, setPaidOn] = useState('')
+  const [error, setError] = useState('')
+  const check = rows.some(needsCheck)
+  const held = rows.filter(r => r.hold === 'on_hold').length
+  const what = `${paymentsText(rows.length)}, $${moneyText(totalOf(rows))}`
+  // A changed pick is a new question: never confirm an amount nobody has read.
+  const pickId = rows.map(r => r.payment_id).join()
+  useEffect(() => { setConfirming(false); setError('') }, [pickId])
+
+  function ask() {
+    if (check && paidBy === 'check' && !number.trim()) { setError('Enter the check number.'); return }
+    setError('')
+    setConfirming(true)
+  }
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '13px', color: 'var(--wig-ink)' }}>
+      {confirming ? (
+        <>
+          <span style={{ fontWeight: 600 }}>
+            {check
+              ? `Record ${what} as paid to ${band.name} by ${paidBy === 'ach' ? `ACH${number.trim() ? `, reference ${number.trim()}` : ''}` : `check #${number.trim()}`}? This cannot be undone.${held ? ` ${held} on hold will be marked paid too.` : ''}`
+              : `Check off ${what}, as paid to ${band.name}? They can't be refunded from the portal while checked off.`}
+          </span>
+          <button type="button" disabled={busy} style={withBusy(primaryButtonStyle, busy)} onClick={() => onSettle(rows, { paidBy, number: number.trim(), paidOn })}>{check ? 'Yes, record as paid' : 'Yes, check off'}</button>
+          <button type="button" disabled={busy} style={withBusy(buttonStyle, busy)} onClick={() => setConfirming(false)}>Cancel</button>
+        </>
+      ) : (
+        <>
+          <span style={{ fontWeight: 700 }}>{rows.length} selected · ${moneyText(totalOf(rows))}</span>
+          {check && (
+            <>
+              <select aria-label="Paid by" value={paidBy} onChange={e => setPaidBy(e.target.value)} style={smallField}>
+                <option value="check">Check</option>
+                <option value="ach">ACH</option>
+              </select>
+              <input aria-label={paidBy === 'ach' ? 'ACH reference' : 'Check number'} maxLength={40} value={number} onChange={e => setNumber(e.target.value)}
+                placeholder={paidBy === 'ach' ? 'ACH reference (optional)' : 'Check number (required)'} style={{ ...smallField, width: '200px' }} />
+              <input type="date" aria-label="Date paid" title="Date paid (today if left blank)" value={paidOn} onChange={e => setPaidOn(e.target.value)} style={smallField} />
+            </>
+          )}
+          <button type="button" disabled={busy} style={withBusy(primaryButtonStyle, busy)} onClick={ask}>{check ? 'Record as paid' : 'Check off as paid'}</button>
+          <button type="button" disabled={busy} style={withBusy(buttonStyle, busy)} onClick={onClear}>Clear</button>
+          {error && <span style={{ color: '#d93025' }}>{error}</span>}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Row({ row, picked, busy, onPick, onOpen, onOpenClient, onOpenCoi }) {
   return (
     <tr onClick={onOpen}
       style={{ cursor: 'pointer', position: 'relative', background: 'transparent' }}
       onMouseEnter={e => { e.currentTarget.style.background = 'var(--wig-tint)'; e.currentTarget.style.boxShadow = 'var(--wig-shadow-card)' }}
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.boxShadow = 'none' }}>
+      {/* The whole cell is the box's, so a near miss never opens the payment. */}
+      <td style={{ ...tdStyle, padding: '11px 0 11px 14px', width: '16px' }} onClick={e => e.stopPropagation()}>
+        <input type="checkbox" checked={picked} disabled={busy} onChange={e => onPick(e.target.checked)}
+          aria-label={`Select ${row.client_name || row.client_number}`} style={{ ...boxStyle(busy), display: 'block' }} />
+      </td>
       <td style={{ ...tdStyle, fontWeight: 600 }}>
         <span style={{ display: 'block', fontSize: '12.5px', whiteSpace: 'normal', minWidth: '110px', maxWidth: '180px' }}>
           <NameLink onClick={onOpenClient} title="Open client profile">{row.client_name || '—'}</NameLink>
