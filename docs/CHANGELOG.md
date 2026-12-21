@@ -8,6 +8,31 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-21 — Paid by Hand (everything paid outside the portal, by who is owed); every list past 1,000 rows
+
+Backend v152–v154 (`actions/payouts/manual.ts`, `utils/manual-payouts.ts`, `utils/read-all.ts` and its ten callers), no migration,
+frontend `PaidByHandPanel.jsx` (+ `Portal.jsx`, `AccountingPaymentsPanel.jsx`, `CoiSearch.jsx`).
+
+- **Why:** Brittany (IAG) asked how ERT and VFO are paid: does the portal send Tracy anything, is there a breakout, must they track it by
+  hand. ERT and VFO request their money from their own VFO portal; nothing told Tracy what had cleared, and every amount paid outside
+  the portal sat on its own payment. Jake: one screen grouping it all, no link between the portals and no auto pay.
+- **Paid by Hand** (Accounting, superadmins): ERT, VFO Services, GFX, the law firm and each check / ACH COI, a total per group, one row
+  per payment opening it; built off `buildPaymentSteps`' outstanding manual steps so it can never disagree with Progress. A CSV per
+  group to send Tracy (filtered downloads say so). `flows/paid-by-hand.md`.
+- **Checkboxes** (Jake): pick rows or a whole group, one confirmation naming the amount, then the payment page's own writes one by one
+  (`update_payment_step`, `record_check_payment` with one number for all); refusals listed, the rest carry on; **Undo** for check-offs.
+  The second exception to standing rule 4. v153 adds each amount's `step` to `load_manual_payouts`.
+- **1,000 rows** (v154, #69): PostgREST's `max_rows` is 1,000 here (Management API, 2026-12-21) and a read past it just stops. Clients
+  were at 942 and owed payroll shares near 800 — past 1,000 the overviews would drop clients and the payroll report would leave staff
+  shares off. `utils/read-all.ts` (`readAll` pages, `readIn` chunks id lists by 100) now reads the overviews, Payments, Payouts, Paid by
+  Hand, receipts, payout histories, `attachTeamPending` and the payroll screen and report. Client numbers (999 per COI) and members /
+  firms (~120) were left as they are.
+- **Found, no change:** the October–December payroll reports were empty because Hold all payouts (on since 2026-11-02) holds the
+  payroll shares too — Brittany knows; the 162 cleared-and-released shares ride January's report.
+- **Tested:** Jake — smoke on v152 / v153 / v154 (24 loaders), the list and totals against SQL, the ERT download, a sandbox MDCD
+  receipt checked off (VFO, ERT, Undo) and recorded by check, the DB confirming each, then deleted; every screen unchanged on v154 and
+  Team Payroll's 747 shares = SQL. Claude — the grouping against live rows, the helper at 0 / 999 / 1,000 / 1,001 / 2,500 rows.
+
 ## 2026-12-18 — VFO paid as ERT, Timothy under ERT, GFX and VFO COIs paid by hand, OG Planning Fee, checks batched and ACH
 
 Backend v150–v151 (`utils/revenue-waterfall.ts`, `utils/payment-steps.ts`, `utils/refund.ts`, `actions/payouts/record-check.ts`,

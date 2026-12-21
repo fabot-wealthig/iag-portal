@@ -38,6 +38,7 @@ const BACK_LABELS = {
   tax_strategies: '← Back to Tax Strategies',
   accounting: '← Back to payments',
   accounting_payouts: '← Back to payouts',
+  accounting_by_hand: '← Back to paid by hand',
   firm: '← Back to firm',
   liaison: '← Back to liaison',
   liaison_client: '← Back to liaison',
@@ -52,7 +53,7 @@ const BACK_LABELS = {
 // opens the COI profile itself, so its back link is already the first one.
 // `liaison_client` is a client opened from a liaison's profile; `liaison` (a COI
 // opened from there) is not deep, like `firm`.
-const DEEP_RETURN_TOS = ['coi_overview', 'client_overview', 'tax_strategies', 'accounting', 'accounting_payouts', 'liaison_client']
+const DEEP_RETURN_TOS = ['coi_overview', 'client_overview', 'tax_strategies', 'accounting', 'accounting_payouts', 'accounting_by_hand', 'liaison_client']
 
 const fullName = (m) => `${m.first_name || ''} ${m.last_name || ''}`.trim()
 // A missing status reads as Active — the source rows leave it null by default.

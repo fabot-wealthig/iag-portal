@@ -1168,3 +1168,12 @@ Innovation Consulting's Chase ••7703 ($6,147.50 before anyone noticed, 2026-
 change it; replacing it in his Express login and removing ••7703 did. **Fix:** the person opens the setup link, and the Express login
 (https://connect.stripe.com/express_login), in a private window signed into nothing; check the connected account's
 **External accounts** in IAG's Dashboard (Connect → the account) before releasing held shares to it.
+
+## #69 — PostgREST stops at 1,000 rows and says nothing
+
+Supabase answers at most `max_rows` rows a read — **1,000** on this project (Management API `GET /v1/projects/<ref>/postgrest`,
+2026-12-21) — with no error and no flag: the list just ends. Clients reached 942 and owed payroll shares ~800 before anyone looked;
+past 1,000 the overviews would have dropped the newest clients and the payroll report quietly left shares off. A `.in()` over a
+long id list hits it too, once each id has several rows (team shares, payout events). **Fix:** any read that can pass 1,000 goes
+through `utils/read-all.ts` — `readAll` pages with `.range()` and an order ENDING on `id` (a non-unique order can drop a row between
+pages), `readIn` chunks id lists by 100 and pages each chunk. A deliberate `.limit()` (the sweep's legs, stuck items, the bell) is fine.

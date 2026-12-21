@@ -23,6 +23,7 @@ import TeamPanel from '../components/TeamPanel'
 import TeamRatesPanel from '../components/TeamRatesPanel'
 import AccountingPaymentsPanel from '../components/AccountingPaymentsPanel'
 import PayoutsPanel from '../components/PayoutsPanel'
+import PaidByHandPanel from '../components/PaidByHandPanel'
 import PayoutSchedulePanel from '../components/PayoutSchedulePanel'
 import PaymentMethodsPanel from '../components/PaymentMethodsPanel'
 import PayrollReportPanel from '../components/PayrollReportPanel'
@@ -153,6 +154,7 @@ const ACCOUNTING_DROPDOWN_ITEMS = [
     options: [
       { key: 'payments', label: 'Payments' },
       { key: 'payouts', label: 'Payouts' },
+      { key: 'by_hand', label: 'Paid by Hand' },
     ],
   },
 ]
@@ -488,6 +490,8 @@ export default function Portal() {
       selectAccountingSection('payments')
     } else if (returnTo === 'accounting_payouts') {
       selectAccountingSection('payouts')
+    } else if (returnTo === 'accounting_by_hand') {
+      selectAccountingSection('by_hand')
     }
     window.scrollTo(0, 0)
   }
@@ -776,7 +780,16 @@ export default function Portal() {
                     onOpenTeamMember={session.is_superadmin ? openTeamMember : undefined}
                   />
                 )}
-                {activeTab === 'accounting' && accountingSection !== 'payouts' && !(['team_payroll', 'needs_attention', 'intercompany'].includes(accountingSection) && session.is_superadmin) && (
+                {activeTab === 'accounting' && accountingSection === 'by_hand' && (
+                  <PaidByHandPanel
+                    key={`by_hand-${navClickCount}`}
+                    onSelectSection={selectAccountingSection}
+                    onOpenCoi={(n, opts) => openCoiProfile(n, opts)}
+                    onOpenClient={(n, id, opts) => openClientProfile(n, id, opts)}
+                    onOpenReceipt={canSeeTab('tax_strategies') ? openReceipt : undefined}
+                  />
+                )}
+                {activeTab === 'accounting' && !['payouts', 'by_hand'].includes(accountingSection) && !(['team_payroll', 'needs_attention', 'intercompany'].includes(accountingSection) && session.is_superadmin) && (
                   <AccountingPaymentsPanel
                     key={`payments-${navClickCount}`}
                     onSelectSection={selectAccountingSection}

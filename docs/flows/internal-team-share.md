@@ -238,7 +238,8 @@ member, refunds voiding the share.
 - **Periods** (`utils/payroll-report.ts`): monthly — key `YYYY-MM`, due on the day, cutoff = the last day
   of the previous month; weekly — key `week-<Monday>`, due on the weekday, cutoff = the Sunday before.
 - **What a report takes:** EVERY `owed` payroll share whose payment cleared on or before the cutoff,
-  matching the sandbox flag, not on hold, not refunded (Jake: everything still owed rolls forward). The
+  matching the sandbox flag, not on hold, not refunded (Jake: everything still owed rolls forward) — read in pages since v154, so
+  past 1,000 owed shares none is skipped (#69); Hold all payouts holds these too (the empty Oct–Dec 2026 reports). The
   claim is the status flip `owed` → `reported`. The refund race is write-then-check: after the claim,
   reported shares of a payment refunded meanwhile are voided; `refund_payment` refuses once a share is
   `reported` (`TEAM_PAID_STATES` = `processing`, `paid`, `reported`).

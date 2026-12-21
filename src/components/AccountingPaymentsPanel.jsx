@@ -24,6 +24,7 @@ const pillStyle = (active) => ({ padding: '7px 16px', background: active ? '#1D6
 const ACCOUNTING_PILLS = [
   { key: 'payments', label: 'Payments' },
   { key: 'payouts', label: 'Payouts' },
+  { key: 'by_hand', label: 'Paid by Hand' },
 ]
 
 /** The pill strip under the Accounting hero, shared with PayoutsPanel and TeamPayrollPanel. */

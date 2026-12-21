@@ -212,6 +212,8 @@ payroll report), so neither adds a rule anywhere (`utils/payout-holds.ts`):
   share read "Not due". Since v82 a DUE fee or Stripe team share that failed reads **Failed**, one with no
   payout account **No payout account** (`transferTrouble`), even beside an owed COI share — before, both
   read "Due now"; the detail screens get it as `payout.trouble`.
+- **Accounting → Paid by Hand** (2026-12-21): what is paid OUTSIDE the schedule — ERT, VFO, GFX, the law firm, check / ACH COIs —
+  with check-offs and Record check from the list (`flows/paid-by-hand.md`). A check COI's share shows on both screens.
 - **Accounting → Payouts**: next payout and current schedule at the top; **Upcoming** (On hold, Due now,
   then one group per pay date with totals; a "Last change" column says moved / held / released and by
   whom), **Paid** (last 45 days, on its date or paid early), **Changes** (every hold, release, early
