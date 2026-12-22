@@ -8,7 +8,7 @@ import { ClientOverviewSkeleton } from './shared/Skeleton'
 import CoiName, { coiLine } from './shared/CoiName'
 import { FeeLineList } from './shared/FeeLinesField'
 import { sandboxTagStyle } from '../lib/stripeMode'
-import { lessWithheld, moneyText, payDateShort, PAYOUT_BLUE, PAYOUT_ORANGE, WITHHOLDING_NAME } from '../lib/payoutText'
+import { lessWithheld, moneyText, payDateShort, PAYOUT_BLUE, PAYOUT_ORANGE, spreadWithheld, WITHHOLDING_NAME } from '../lib/payoutText'
 import { buttonStyle, errorTextStyle, inputStyle as fieldStyle, okTextStyle, primaryButtonStyle, withBusy } from './shared/actionStyles'
 
 // Accounting → Paid by Hand — everything owed to somebody the portal does not pay
@@ -52,6 +52,12 @@ const needsCheck = (r) => r.items.some(i => i.step === CHECK_STEP)
 const withheldFrom = (rows) => {
   const checks = rows.filter(needsCheck)
   return checks.length ? Math.min(Number(checks[0].withhold_balance) || 0, totalOf(checks)) : 0
+}
+/** payment_id -> what comes off that line: the picked ones first, as they are what gets paid. */
+function withheldByRow(rows, picked) {
+  const order = [...picked, ...rows.filter(r => !picked.includes(r))].filter(needsCheck)
+  const taken = spreadWithheld(order.map(amountOf), order[0]?.withhold_balance)
+  return new Map(order.map((r, i) => [r.payment_id, taken[i]]))
 }
 const pickKey = (r) => `${bandKey(r)}|${r.payment_id}`
 const paymentsText = (n) => `${n} ${n === 1 ? 'payment' : 'payments'}`
@@ -309,14 +315,17 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
                     <td colSpan={COLS} style={{ padding: '28px 14px', textAlign: 'center', color: 'var(--wig-faint)', fontSize: '13px' }}>Nothing matches the current filters.</td>
                   </tr>
                 )}
-                {bands.map(b => (
+                {bands.map(b => {
+                  const pickedRows = b.rows.filter(r => picked[pickKey(r)])
+                  const withheld = withheldByRow(b.rows, pickedRows)
+                  return (
                   <Fragment key={b.key}>
                     <Band band={b} filtered={narrowed} open={isOpen(b)} onToggle={() => setToggled(t => ({ ...t, [b.key]: !isOpen(b) }))}
-                      picked={b.rows.filter(r => picked[pickKey(r)])} busy={!!run} run={run?.band === b.key ? run : null}
+                      picked={pickedRows} busy={!!run} run={run?.band === b.key ? run : null}
                       onPickAll={(on) => setPicked(p => ({ ...p, ...Object.fromEntries(b.rows.map(r => [pickKey(r), on])) }))}
                       onSettle={(rows, check) => settle(b, rows, check)} />
                     {isOpen(b) && b.rows.map(r => (
-                      <Row key={`${b.key}-${r.payment_id}`} row={r} busy={!!run}
+                      <Row key={`${b.key}-${r.payment_id}`} row={r} withheld={withheld.get(r.payment_id) || 0} busy={!!run}
                         picked={!!picked[pickKey(r)]} onPick={(on) => setPicked(p => ({ ...p, [pickKey(r)]: on }))}
                         onOpen={() => openPayment(r.payment_id)}
                         onOpenClient={onOpenClient && r.coi_member_number ? () => onOpenClient(r.coi_member_number, r.client_id, { returnTo: RETURN_TO }) : undefined}
@@ -324,7 +333,8 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
                       />
                     ))}
                   </Fragment>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -355,8 +365,7 @@ function Band({ band, filtered, open, onToggle, picked, busy, run, onPickAll, on
             {band.rows.some(needsCheck) ? 'Check or ACH · ' : ''}{paymentsText(band.rows.length)}
           </span>
           <span style={{ marginLeft: 'auto', fontSize: '15px', fontWeight: 800, color: PAYOUT_ORANGE, fontVariantNumeric: 'tabular-nums' }}>
-            {withheld > 0 && <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--wig-muted)', marginRight: '10px' }}>${moneyText(totalOf(band.rows))} less ${moneyText(withheld)} {WITHHOLDING_NAME}</span>}
-            {withheld > 0 ? 'Pay ' : ''}${moneyText(lessWithheld(totalOf(band.rows), withheld))}
+            ${moneyText(lessWithheld(totalOf(band.rows), withheld))}
           </span>
           <button type="button" onClick={() => downloadBand(band, filtered)} title={filtered ? 'Download only the payments showing. Clear the search and filters for the full list.' : `Download what ${band.name} is owed as a spreadsheet`}
             style={{ ...filterPillStyle(false), padding: '6px 12px', fontSize: '12px' }}>
@@ -420,7 +429,7 @@ function SettleBar({ band, rows, busy, onClear, onSettle }) {
         </>
       ) : (
         <>
-          <span style={{ fontWeight: 700 }}>{rows.length} selected · {withheld > 0 ? 'pay ' : ''}${moneyText(net)}{less}</span>
+          <span style={{ fontWeight: 700 }}>{rows.length} selected · ${moneyText(net)}</span>
           {check && net > 0 && (
             <>
               <select aria-label="Paid by" value={paidBy} onChange={e => setPaidBy(e.target.value)} style={smallField}>
@@ -441,7 +450,7 @@ function SettleBar({ band, rows, busy, onClear, onSettle }) {
   )
 }
 
-function Row({ row, picked, busy, onPick, onOpen, onOpenClient, onOpenCoi }) {
+function Row({ row, withheld, picked, busy, onPick, onOpen, onOpenClient, onOpenCoi }) {
   return (
     <tr onClick={onOpen}
       style={{ cursor: 'pointer', position: 'relative', background: 'transparent' }}
@@ -482,7 +491,15 @@ function Row({ row, picked, busy, onPick, onOpen, onOpenClient, onOpenCoi }) {
           </div>
         )}
       </td>
-      <td style={{ ...tdStyle, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>${moneyText(amountOf(row))}</td>
+      <td style={{ ...tdStyle, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+        {/* What to pay, never the share before what is withheld (Jake, 2026-12-22). */}
+        ${moneyText(lessWithheld(amountOf(row), withheld))}
+        {withheld > 0 && (
+          <div style={{ fontSize: '11px', fontWeight: 400, color: 'var(--wig-muted)' }}>
+            ${moneyText(amountOf(row))} less ${moneyText(withheld)}<br />{WITHHOLDING_NAME}
+          </div>
+        )}
+      </td>
     </tr>
   )
 }

@@ -71,6 +71,19 @@ export function lessWithheld(share, withheld) {
   return (Math.round(Number(share || 0) * 100) - Math.round(Number(withheld || 0) * 100)) / 100
 }
 
+/**
+ * What comes off each share when a COI's balance is taken across several, in the
+ * order given (the first ones paid use it up). Answers one figure per share.
+ */
+export function spreadWithheld(shares, balance) {
+  let left = Math.round(Number(balance || 0) * 100)
+  return shares.map(share => {
+    const take = Math.min(left, Math.round(Number(share || 0) * 100))
+    left -= take
+    return take / 100
+  })
+}
+
 export const TRANSFER_KIND_LABEL = {
   rev_share: 'COI revenue share',
   legal_fee: 'Legal fee',

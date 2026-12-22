@@ -10,7 +10,7 @@ import CoiName from './shared/CoiName'
 import WideHoldCard from './shared/WideHoldCard'
 import {
   cadenceText, describePayoutEvent, moneyText, paidByText, payDateLong, payDateShort, relativeDay,
-  PAYOUT_BLUE, PAYOUT_EVENT_LABEL, PAYOUT_GREEN, PAYOUT_ORANGE, PAYOUT_RED, transferKindLabel, whenText, WITHHOLDING_NAME } from '../lib/payoutText'
+  PAYOUT_BLUE, PAYOUT_EVENT_LABEL, PAYOUT_GREEN, PAYOUT_ORANGE, PAYOUT_RED, transferKindLabel, whenText, lessWithheld, spreadWithheld, WITHHOLDING_NAME } from '../lib/payoutText'
 
 // Accounting → Payouts — every revenue share and payee fee still owed, grouped
 // by the day it goes out, plus what went out recently and every change to a
@@ -36,6 +36,26 @@ const VIEWS = [
   { key: 'paid', label: 'Paid' },
   { key: 'changes', label: 'Changes' },
 ]
+
+/**
+ * The lines with what each COI is really sent as the amount: what they owe back
+ * comes off whichever share pays first, so due, then by date, then the held ones.
+ */
+function netLines(lines) {
+  const rank = { due: 0, scheduled: 1, on_hold: 2 }
+  const byCoi = new Map()
+  for (const l of lines) {
+    if (!(l.withhold_balance > 0)) continue
+    const key = `${l.coi_member_number}|${l.sandbox}`
+    byCoi.set(key, [...(byCoi.get(key) || []), l])
+  }
+  const withheld = new Map()
+  for (const own of byCoi.values()) {
+    own.sort((a, b) => (rank[a.status] - rank[b.status]) || String(a.pay_date).localeCompare(String(b.pay_date)))
+    spreadWithheld(own.map(l => l.amount), own[0].withhold_balance).forEach((n, i) => withheld.set(own[i], n))
+  }
+  return lines.map(l => withheld.get(l) > 0 ? { ...l, share: l.amount, withheld: withheld.get(l), amount: lessWithheld(l.amount, withheld.get(l)) } : l)
+}
 
 const sum = (lines) => lines.reduce((s, l) => s + (Number(l.amount) || 0), 0)
 
@@ -96,7 +116,7 @@ export default function PayoutsPanel({ onSelectSection, onOpenCoi, onOpenClient,
   }
 
   const today = data?.today
-  const lines = data?.lines || []
+  const lines = netLines(data?.lines || [])
   const held = lines.filter(l => l.status === 'on_hold')
   const due = lines.filter(l => l.status === 'due')
   const scheduled = lines.filter(l => l.status === 'scheduled')
@@ -302,7 +322,7 @@ function UpcomingGroup({ title, subtitle, color, lines, onOpen, onOpenClient, on
                 </td>
                 <td style={{ ...tdStyle, fontWeight: 600 }}>
                   {l.amount == null ? '—' : `$${moneyText(l.amount)}`}
-                  {l.withhold_balance > 0 && <div style={{ fontSize: '11px', fontWeight: 600, color: PAYOUT_ORANGE }} title={`Withheld from this COI's next payouts, whichever goes first (${WITHHOLDING_NAME})`}>${moneyText(l.withhold_balance)} to withhold</div>}
+                  {l.withheld > 0 && <div style={{ fontSize: '11px', fontWeight: 400, color: 'var(--wig-muted)' }}>${moneyText(l.share)} less ${moneyText(l.withheld)}<br />{WITHHOLDING_NAME}</div>}
                 </td>
                 <td style={tdStyle}>
                   {/* The SAME pill Accounting → Payments and the receipt show. The
@@ -380,7 +400,7 @@ function PaidTable({ data, onOpen, onOpenClient, onOpenTeamMember }) {
                 <td style={tdStyle}>{transferKindLabel(p.kind, p.recipient_type === 'mothership')}<div style={{ fontSize: '11px', color: 'var(--wig-muted)' }}>{p.strategy_name}</div></td>
                 <td style={{ ...tdStyle, fontWeight: 600 }}>
                   ${moneyText(p.amount)}
-                  {p.withheld > 0 && <div style={{ fontSize: '11px', fontWeight: 400, color: 'var(--wig-muted)' }} title={WITHHOLDING_NAME}>${moneyText(p.withheld)} withheld</div>}
+                  {p.withheld > 0 && <div style={{ fontSize: '11px', fontWeight: 400, color: 'var(--wig-muted)' }}>${moneyText(Number(p.amount) + Number(p.withheld))} less ${moneyText(p.withheld)}<br />{WITHHOLDING_NAME}</div>}
                 </td>
                 <td style={{ ...tdStyle, whiteSpace: 'normal' }}>
                   {p.check_number && <div style={{ fontSize: '12px', color: 'var(--wig-ink)', fontWeight: 600 }}>{paidByText({ rev_check_number: p.check_number, rev_paid_by: p.paid_by }).replace(/^by /, 'By ')}</div>}
