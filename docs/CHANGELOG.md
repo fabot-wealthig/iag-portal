@@ -10,7 +10,7 @@ is updated, so the hub only ever holds current state.
 
 ## 2026-12-22 — Move to another COI (a client and its payments, re-split)
 
-Backend `actions/clients/move-coi.ts`, `router/dispatch.ts`, `utils/payout-events.ts`, migration 130
+Backend v156–v157 (`actions/clients/move-coi.ts`, `router/dispatch.ts`, `utils/payout-events.ts`), migration 130
 (`20261222150000_move_client_coi`), frontend `MoveClientCard.jsx`, `CoiClients.jsx`, `CoiSearch.jsx`, `pages/Portal.jsx`,
 `lib/payoutText.js`.
 
@@ -30,7 +30,9 @@ Backend `actions/clients/move-coi.ts`, `router/dispatch.ts`, `utils/payout-event
   → 1.2.0180-006 (manager share added, team $93 → $108), then merged into 46.3.0186-002 (Paid Outside, both PDFs copied, old
   record gone, number kept), refused while "paid outside" was checked off, F5 on the screen. **Found and fixed (v157):** a
   sandbox share whose role goes away stayed "sandbox payment" void (it counts as if paid), so the COI manager's $15 was not taken
-  off; it is now voided "reassigned" (re-tested). A merge now also fills the merged-into client's missing Advisor and IS.
+  off; it is now voided "reassigned" (re-tested; GOTCHA #71). A merge now also fills the merged-into client's missing Advisor and IS.
+  The test data is deleted (payment, both clients); left for Jake: the deleted client's two original PDFs in its vault folder and
+  six move notes on the three test COIs. Smoke passed on v156, not re-run on v157 (only `move_client_coi` changed).
 
 ## 2026-12-22 — Overpayment Reconciliation (an amount withheld from a COI's next payouts)
 
