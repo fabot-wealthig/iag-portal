@@ -8,6 +8,28 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-22 — Overpayment Reconciliation (an amount withheld from a COI's next payouts)
+
+Backend v155 (`utils/coi-withholding.ts`, `actions/members/coi-withholdings.ts`, `actions/payments/revenue-share.ts`,
+`actions/payouts/record-check.ts`, `utils/payout-statements.ts` and the readers), migration 129
+(`20261222120000_overpayment_reconciliation`), frontend `CoiWithholdingCard.jsx`, `PayoutCard.jsx`, `PaidByHandPanel.jsx`,
+`PayoutsPanel.jsx`, `CoiSearch.jsx`, `PaymentDetail.jsx`, `lib/payoutText.js`, `lib/revShareText.js`.
+
+- **Why:** Brittany (IAG) needs to take back what a COI was overpaid out of their next payout, with the statement showing each
+  client's share, "Overpayment Reconciliation" and the net payment. She confirmed (2026-12-22): what one payout cannot cover
+  carries over, and it must work for check and ACH COIs too.
+- **What:** a superadmin card on the COI's profile (amount, reason, history, cancel what is left). The next Stripe transfer or
+  recorded check is smaller by it. The COI's share, the Net Profit Pool and the team's shares never change.
+  `flows/payout-schedule.md` *Overpayment Reconciliation*.
+- **Amount column** (Jake, in testing): Paid by Hand and Payouts show what is really paid, the full share in small print under it.
+- **Found and fixed:** a COI share just sent answered `existing: true`, so the payout history never logged a COI transfer as sent
+  (none ever, against 65 team transfers). The money was right. Past ones are not back-filled (#70).
+- **Tested:** Claude — the SQL functions with 20 payouts at once ($950.00 withheld of $950.00), 35 checks of the real payout code
+  on a throwaway database with a fake Stripe, every screen on that copy. Jake — smoke on v155 (25 loaders); in sandbox $500
+  withheld over two payments (all of the first, $100 of the second), $150 off a recorded check, and one statement for the three:
+  $1,200.00 earned, $650.00 withheld, $550.00 net (email and PDF); a $50
+  entry cancelled.
+
 ## 2026-12-21 — OG Planning Fee renamed Consulting Fee
 
 Migration 128 (`20261221120000_consulting_fee_rename`), data only, no code or deploy.

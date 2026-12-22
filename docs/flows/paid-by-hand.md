@@ -33,12 +33,15 @@ Only stamped rows (`available_pool` set) are read. A sandbox payment bands apart
   one after another, never retried: `update_payment_step` `done: true`, or `record_check_payment` (one number for every payment picked;
   a held payment recorded is released, as on the payment). A refusal is listed by client and the rest carry on; the list reloads.
   **Undo** (check-offs only — a recorded check has none anywhere) sends the same steps `done: false`.
+- **Overpayment Reconciliation** (2026-12-22, `payout-schedule.md`): what a check / ACH COI owes back comes off here. The Amount column
+  and the band's total are what to pay, the share and what is withheld under it; the picked rows use it up first and each record sends
+  the figure shown. Nothing to pay = recorded as settled, no number. The CSV ends with the withheld amount and **Amount to pay**.
 - A payment owing one group two amounts (a VFO LEOS: processing fee + COI share) is ONE box for both; paying only one = open the payment.
 
 ## Server
 
 `load_manual_payouts` (`actions/payouts/manual.ts`, superadmin, read-only): every stamped payment, clients, members and strategies,
-read in pages (#69). Each item carries the `step` that settles it (`rev_share` = record the check). Smoke checks it (24th loader).
+read in pages (#69). Each row carries the COI's `withhold_balance` (v155). Each item carries the `step` that settles it (`rev_share` = record the check). Smoke checks it (24th loader).
 
 ## Tested (v: 2026-12-21)
 

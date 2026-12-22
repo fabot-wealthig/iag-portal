@@ -1177,3 +1177,10 @@ past 1,000 the overviews would have dropped the newest clients and the payroll r
 long id list hits it too, once each id has several rows (team shares, payout events). **Fix:** any read that can pass 1,000 goes
 through `utils/read-all.ts` — `readAll` pages with `.range()` and an order ENDING on `id` (a non-unique order can drop a row between
 pages), `readIn` chunks id lists by 100 and pages each chunk. A deliberate `.limit()` (the sweep's legs, stuck items, the bell) is fine.
+
+## #70 — A result read AFTER the write cannot say who did it
+
+`runRevenueShare` answered `existing: true` whenever the row read `succeeded` at the end, which is also what it reads right after
+this very run sends the money. The payout history skips `existing` results, so no COI transfer was ever logged as sent (0 rows
+against 65 team ones by 2026-12-22); the money was right, so nobody noticed. **Fix:** decide "already done" from the state read
+BEFORE the claim. When a log should have a row per event, count its rows by kind once after shipping it: zero is the tell.

@@ -10,6 +10,7 @@ import CoiManagerFields, { CoiManagerText } from './shared/CoiManagerFields'
 import { teamName, useTeamRoster } from './shared/TeamPicker'
 import { CardCol, CardRow, FillCard, formLabelStyle, InfoField, InfoGrid, NotesCard, ProfileCard } from './shared/ProfileKit'
 import WideHoldCard from './shared/WideHoldCard'
+import CoiWithholdingCard from './CoiWithholdingCard'
 import { liaisonsForCoi, useLiaisons } from './shared/LiaisonPicker'
 
 const SELECTED_KEY = 'wigSelectedCoi'
@@ -296,7 +297,7 @@ function CoiDetail({ member, members = [], motherships, featureTab, onSelectFeat
           </div>
         </>
       )}
-      {featureTab === 'profile_details' && <CoiProfileDetails member={member} motherships={motherships} onDataChange={onDataChange} onOpenFirm={onOpenFirm} onOpenLiaison={onOpenLiaison} />}
+      {featureTab === 'profile_details' && <CoiProfileDetails member={member} motherships={motherships} onDataChange={onDataChange} onOpenFirm={onOpenFirm} onOpenLiaison={onOpenLiaison} onOpenClient={(id) => { selectClient(id); onSelectFeatureTab('clients') }} />}
       {featureTab === 'profile_edit' && <CoiProfileEdit member={member} members={members} motherships={motherships} onDataChange={onDataChange} />}
       {featureTab === 'settings' && <CoiSettings member={member} onDataChange={onDataChange} onDeleted={onDeleted} onOpenFirm={onOpenFirm} />}
       {featureTab === 'clients' && (
@@ -314,7 +315,7 @@ function CoiDetail({ member, members = [], motherships, featureTab, onSelectFeat
   )
 }
 
-function CoiProfileDetails({ member, motherships = [], onDataChange, onOpenFirm, onOpenLiaison }) {
+function CoiProfileDetails({ member, motherships = [], onDataChange, onOpenFirm, onOpenLiaison, onOpenClient }) {
   const { team } = useTeamRoster()
   const { liaisons } = useLiaisons()
   const coiLiaisons = liaisonsForCoi(liaisons, member.member_number)
@@ -416,6 +417,13 @@ function CoiProfileDetails({ member, motherships = [], onDataChange, onOpenFirm,
           }}
         />
       </ProfileCard>
+
+      {/* Only a COI the portal pays, or whose check it records, has a payout to withhold from. */}
+      {getSession()?.is_superadmin && ['stripe', 'check'].includes(member.payout_method || 'stripe') && (
+        <ProfileCard title="Overpayment Reconciliation">
+          <CoiWithholdingCard memberNumber={member.member_number} byCheck={member.payout_method === 'check'} onOpenClient={onOpenClient} />
+        </ProfileCard>
+      )}
 
       {/* Remounted when the hold changes, so its signed note shows at once. */}
       <NotesCard key={String(member.payout_hold_at ?? 'none')} kind="coi" id={member.member_number} />
