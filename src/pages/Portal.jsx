@@ -713,7 +713,7 @@ export default function Portal() {
                   <DirectoryListSkeleton />
                 ) : (
                   <>
-                    {coiSection === 'coi_search' && <CoiSearch key={`coi_search-${navClickCount}`} members={members} onDataChange={reload} onReturnToOrigin={returnToOrigin} onOpenReceipt={canSeeTab('tax_strategies') ? openReceipt : undefined} onOpenFirm={(firmId, memberNumber) => openFirm(firmId, { fromCoi: memberNumber })} onOpenLiaison={openLiaison} />}
+                    {coiSection === 'coi_search' && <CoiSearch key={`coi_search-${navClickCount}`} members={members} onDataChange={reload} onReturnToOrigin={returnToOrigin} onOpenReceipt={canSeeTab('tax_strategies') ? openReceipt : undefined} onOpenFirm={(firmId, memberNumber) => openFirm(firmId, { fromCoi: memberNumber })} onOpenLiaison={openLiaison} onOpenClient={(memberNumber, clientId) => openClientProfile(memberNumber, clientId)} />}
                     {coiSection === 'liaison_search' && <LiaisonsPanel key={`liaison_search-${navClickCount}`} members={members} onOpenCoi={(mn, liaisonId) => openCoiProfile(mn, { returnTo: 'liaison', liaisonId })} onOpenClient={(mn, clientId, liaisonId) => openClientProfile(mn, clientId, { returnTo: 'liaison_client', liaisonId })} onReturn={returnFromLiaison} />}
                     {coiSection === 'firm_search' && <FirmsPanel key={`firm_search-${navClickCount}`} onDataChange={reload} onOpenCoi={(mn, firmId) => openCoiProfile(mn, { returnTo: 'firm', firmId })} onReturnToCoi={(mn) => openCoiProfile(mn)} />}
                     {coiSection === 'coi_kpis' && <CoiKpis members={members} />}

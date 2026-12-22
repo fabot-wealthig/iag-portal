@@ -90,7 +90,7 @@ const gradientButtonStyle = { padding: '10px 20px', borderRadius: '8px', backgro
 const fixedNoteStyle = { fontSize: '12.5px', color: 'var(--wig-faint)', margin: '14px 0 0' }
 const readOnlyFieldStyle = { padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--wig-border-strong)', background: 'var(--wig-tint)', color: 'var(--wig-muted)', fontSize: '14px', width: '100%', boxSizing: 'border-box', fontFamily: 'Inter, sans-serif' }
 
-export default function CoiSearch({ members = [], onDataChange, onReturnToOrigin, onOpenReceipt, onOpenFirm, onOpenLiaison }) {
+export default function CoiSearch({ members = [], onDataChange, onReturnToOrigin, onOpenReceipt, onOpenFirm, onOpenLiaison, onOpenClient }) {
   // The selection survives both a reload and a nav round-trip (Portal clears the
   // key when the user navigates away or picks a different section).
   const [selectedNumber, setSelectedNumber] = useState(() => sessionStorage.getItem(SELECTED_KEY) || null)
@@ -182,6 +182,7 @@ export default function CoiSearch({ members = [], onDataChange, onReturnToOrigin
         onDataChange={onDataChange}
         onDeleted={handleDeleted}
         onOpenReceipt={onOpenReceipt}
+        onOpenClient={onOpenClient}
       />
     )
   }
@@ -228,7 +229,7 @@ export default function CoiSearch({ members = [], onDataChange, onReturnToOrigin
 // what this component renders — CoiClients still resolves the client object off
 // its own loaded list, so the id is the single source of truth and neither side
 // holds a second copy.
-function CoiDetail({ member, members = [], motherships, featureTab, onSelectFeatureTab, onBack, backLabel, originBack, onDataChange, onDeleted, onOpenReceipt, onOpenFirm, onOpenLiaison }) {
+function CoiDetail({ member, members = [], motherships, featureTab, onSelectFeatureTab, onBack, backLabel, originBack, onDataChange, onDeleted, onOpenReceipt, onOpenFirm, onOpenLiaison, onOpenClient }) {
   const person = fullName(member)
   // The firm is the title; the person rides in the meta line beneath it.
   const name = String(member.company || '').trim() || person
@@ -309,6 +310,8 @@ function CoiDetail({ member, members = [], motherships, featureTab, onSelectFeat
           originBack={originBack}
           onOpenReceipt={onOpenReceipt}
           onOpenLiaison={onOpenLiaison}
+          members={members}
+          onOpenClient={onOpenClient}
         />
       )}
     </div>

@@ -153,6 +153,14 @@ export function describePayoutEvent(e, nameOf = (x) => x) {
         ? `Paid by ACH${e.detail?.check_number && String(e.detail.check_number).toUpperCase() !== 'ACH' ? `, reference ${e.detail.check_number}` : ''}, sent ${payDateLong(e.to_date)}. Recorded by ${who}.${held}`
         : `Paid by check #${e.detail?.check_number ?? '—'}, dated ${payDateLong(e.to_date)}. Recorded by ${who}.${held}`
     }
+    case 'coi_moved': {
+      // A client moved to another COI (backend actions/clients/move-coi.ts). The
+      // team's figures stay off: they are superadmin-only.
+      const d = e.detail || {}
+      const b = d.before, a = d.after
+      const share = b && a ? ` The COI's share went from $${moneyText(b.coi_share_amount ?? 0)} to $${moneyText(a.coi_share_amount ?? 0)} (${a.paid_how}).` : ''
+      return `Client moved from ${d.from_coi_name || d.from_coi} to ${d.to_coi_name || d.to_coi} by ${who}${e.reason ? `: "${e.reason}"` : ''}.${share}`
+    }
     case 'schedule_changed': {
       const n = Number(e.detail?.redated ?? 0)
       return `Payout schedule changed by ${who}. ${n === 0 ? 'No waiting payments changed date.' : `${n} waiting ${n === 1 ? 'payment' : 'payments'} moved to a new date.`}`
@@ -205,6 +213,7 @@ export const PAYOUT_EVENT_LABEL = {
   check_recorded: 'Check recorded',
   refunded: 'Refunded',
   transfer: 'Transfer',
+  coi_moved: 'COI changed',
 }
 
 // How a recorded share was paid (migration 127): a check, or an ACH from IAG's
