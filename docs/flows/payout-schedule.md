@@ -264,6 +264,30 @@ the payment's people — "COI check still not recorded" / "ERT share still not t
 each week (timed by the sweep's own `payout_followup_at` stamp) until the check is recorded or the
 tick is on. ERT's own cut on a split payment (`flows/coi-connect-setup.md` *Firms under ERT paid directly*, 2026-12-11) is chased the same way, "ERT's share still not checked".
 
+## Overpayment Reconciliation — an amount withheld from a COI's next payouts (v: 2026-12-22, v155, migration 129)
+
+A COI who was overpaid gives it back out of their next payouts (IAG, Brittany 2026-12-22). A superadmin enters an amount and a
+reason on the COI's profile (`CoiWithholdingCard.jsx`; the COI never sees the reason). Entering it moves no money.
+
+- **What it takes from:** the next COI share paid, by Pay now, the morning run, Retry or a recorded check / ACH, whichever is first;
+  oldest entry first. What one payout cannot cover carries over. Only the COI's OWN money: never a share paid to a mothership in
+  their place, Via ERT, outside, or Kept by IAG. Sandbox and live balances are apart (the entry takes the COI's mode).
+- **What never changes:** `coi_share_amount`, the Net Profit Pool, team shares, Progress' figures. Only the payment is smaller.
+- **Data:** `coi_withholdings` (the entries) and `coi_withholding_uses` (which payment took how much); left = amount − cancelled −
+  uses, never stored. `client_payments.coi_withheld_amount`: NULL = not decided, 0 = none. `payout_statements.withheld`.
+- **Stripe:** after the claim and before the transfer, `reserve_coi_withholding` fixes the figure on the row, so a retry under the
+  same idempotency key always sends the same amount. A RESUMED transfer with no figure takes nothing (it may already have gone).
+  Stripe refusing gives it back in the same write that says Failed (`fail_coi_transfer`). Withheld in full: no transfer, `succeeded`.
+- **Check / ACH:** `record_coi_check` takes it and marks the share paid in one step. The screen sends the figure it showed
+  (`withheld`); a different one now is refused, because the check written would be wrong. Nothing to pay needs no number.
+- **Two at once** can never use the same dollar: the functions lock the payment, then the COI's entries.
+- **Cancel** stops only what is left. **Delete sandbox test** gives a payment's withheld amount back (its uses go with it).
+- **Statement:** PDF rows Total earned / Overpayment Reconciliation / Net payment; the email's figure is the net, plus "This is after
+  an Overpayment Reconciliation of $X from the $Y you earned.", or, all withheld, "No payment was sent this time. The full amount
+  went toward your Overpayment Reconciliation." A statement with nothing withheld is word for word as before.
+- **Screens:** the Amount column is always what is really paid, the share and what is withheld in small print under it. Before a
+  payout it is an estimate: Payouts takes it off the COI's due lines, then by date, then the held; Paid by Hand off the picked ones first.
+
 ## Payout statements — one email per person per payout (chat 24, v: 2026-10-26)
 
 **Per COI, firm copied (v124, 2026-11-17):** a COI statement lists only that COI's clients (per mode)
