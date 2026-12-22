@@ -23,7 +23,7 @@ Backend v155 (`utils/coi-withholding.ts`, `actions/members/coi-withholdings.ts`,
   `flows/payout-schedule.md` *Overpayment Reconciliation*.
 - **Amount column** (Jake, in testing): Paid by Hand and Payouts show what is really paid, the full share in small print under it.
 - **Found and fixed:** a COI share just sent answered `existing: true`, so the payout history never logged a COI transfer as sent
-  (none ever, against 65 team transfers). The money was right. Past ones are not back-filled.
+  (none ever, against 65 team transfers). The money was right. Past ones are not back-filled (#70).
 - **Tested:** Claude — the SQL functions with 20 payouts at once ($950.00 withheld of $950.00), 35 checks of the real payout code
   on a throwaway database with a fake Stripe, every screen on that copy. Jake — smoke on v155 (25 loaders); in sandbox $500
   withheld over two payments (all of the first, $100 of the second), $150 off a recorded check, and one statement for the three:
