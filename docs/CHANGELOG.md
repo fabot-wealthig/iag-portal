@@ -25,7 +25,12 @@ Backend `actions/clients/move-coi.ts`, `router/dispatch.ts`, `utils/payout-event
   `flows/client-payment-request.md` *Moving a client to another COI*.
 - **Tested:** Claude — the four re-splits with the real code (Amal $0 → $1,600 Kept by IAG, NPP $4,000 → $2,400; Mahmoud $0 →
   $2,500, NPP $6,250 → $3,750; Brent $4,291.47 → $8,582.94, NPP $17,165.87 → $12,874.40; Anas $2,200 Kept → $1,100 by Stripe,
-  NPP $3,300 → $4,400), the SQL transaction on Amal's merge, rolled back; type gate and build.
+  NPP $3,300 → $4,400), the SQL transaction on Amal's merge, rolled back; type gate and build. Backend v156, migration 130,
+  smoke passed (Jake). In sandbox (Claude, in the browser, Jake signed in): a wired $1,000 Implementation Fee moved 99.2.0183-002
+  → 1.2.0180-006 (manager share added, team $93 → $108), then merged into 46.3.0186-002 (Paid Outside, both PDFs copied, old
+  record gone, number kept), refused while "paid outside" was checked off, F5 on the screen. **Found and fixed (v157):** a
+  sandbox share whose role goes away stayed "sandbox payment" void (it counts as if paid), so the COI manager's $15 was not taken
+  off; it is now voided "reassigned" (re-tested). A merge now also fills the merged-into client's missing Advisor and IS.
 
 ## 2026-12-22 — Overpayment Reconciliation (an amount withheld from a COI's next payouts)
 
