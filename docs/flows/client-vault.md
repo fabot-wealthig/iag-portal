@@ -134,8 +134,9 @@ empty state — all PASSED.
 
 ## Traps
 
-- **Never add an upload, delete, rename or move action without Jake.** (The one he added: the sandbox
-  test delete, live rows refused.) View-only is his decision
+- **Never add an upload, delete, rename or move action without Jake.** (The ones he added: the sandbox
+  test delete, live rows refused; and the merge in Move to another COI, 2026-12-22, which COPIES a
+  merged client's PDFs to the client it merged into and deletes nothing — `client-payment-request.md`.) View-only is his decision
   (option B); the invoice-and-receipt chain is the one writer, and "nothing takes a file out" is what
   makes the vault a record.
 - **Never make the bucket public and never add an anon (or `authenticated`) policy on

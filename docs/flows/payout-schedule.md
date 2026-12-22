@@ -41,8 +41,9 @@ Friday** from 2026-09-24 (migration 54). IAG switch it to monthly on the 15th th
 - **`payout_events`** (migration 51, deny-all RLS): append-only history. `scheduled` (at clearing,
   `from` = cleared, `to` = pay date), `held` (reason), `released` (`to` = the new date), `paid_now`,
   `redated` (a schedule edit moved it), `schedule_changed` (payment_id NULL, `detail` = before/after and
-  how many moved), `check_recorded` (migration 57) and `refunded` (migration 62: the refund's reason,
-  the admin as actor). Written best-effort by `utils/payout-events.ts`: the history explains money, it never
+  how many moved), `check_recorded` (migration 57), `refunded` (migration 62: the refund's reason,
+  the admin as actor) and `coi_moved` (migration 130: the client moved to another COI, `detail` = from / to and
+  the COI's share before and after; `client-payment-request.md` *Moving a client to another COI*). Written best-effort by `utils/payout-events.ts`: the history explains money, it never
   blocks it. The actor is the admin's email, or **"Stripe"** on a hold a dispute, a dashboard refund
   or a failed refund placed (v: 2026-09-29, *The controls*).
   **`transfer`** (migration 81, v88, 2026-10-07 — Jake: the history must show what WORKED and what did not):

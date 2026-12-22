@@ -1184,3 +1184,12 @@ pages), `readIn` chunks id lists by 100 and pages each chunk. A deliberate `.lim
 this very run sends the money. The payout history skips `existing` results, so no COI transfer was ever logged as sent (0 rows
 against 65 team ones by 2026-12-22); the money was right, so nobody noticed. **Fix:** decide "already done" from the state read
 BEFORE the claim. When a log should have a row per event, count its rows by kind once after shipping it: zero is the tell.
+
+## #71 — On a sandbox payment every team share is `void`, and it still counts
+
+A sandbox payment's team shares are written `void` / "sandbox payment" for anyone not switched to sandbox on the roster (so
+nobody real is paid), yet every total and the Team shares card count them as if they would pay. Code that skips a share
+because its `status` is `void` treats them as already gone: `move_client_coi` (v156) left the old COI manager's sandbox share
+standing when the new COI had no manager, so the card still showed it ($108 where $93 was right). Live payments were never
+affected. **Fix (v157):** decide "already out of the totals" the way `change_payment_team` does, `status !== "void" ||
+void_reason === "sandbox payment"` counts. Any new code that walks team shares must use the same test, never `status` alone.

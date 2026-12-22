@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { callApi } from '../lib/api'
+import { callApi, getSession } from '../lib/api'
+import MoveClientCard from './MoveClientCard'
 import PaymentDetail from './PaymentDetail'
 import PaymentsGrid from './PaymentsGrid'
 import ClientVault from './ClientVault'
@@ -18,6 +19,8 @@ const PROFILE_TAB_OPTIONS = [
   { key: 'client_edit', label: 'Edit Profile' },
   { key: 'client_settings', label: 'Settings' },
 ]
+// Superadmins only (move_client_coi is superadminOnly on the server).
+const MOVE_TAB = { key: 'client_move', label: 'Move to another COI' }
 
 const fullName = (c) => `${c.first_name || ''} ${c.last_name || ''}`.trim()
 const statusOf = (c) => c.status || 'Active'
@@ -36,7 +39,7 @@ const pillStyle = { padding: '7px 16px', border: 'none', borderRadius: '999px', 
 // it is set it REPLACES the back link on this screen and on the payment below —
 // the first one they see goes home — and when it is null both behave exactly as
 // they do on an ordinary walk in from the COI Search list.
-export default function CoiClients({ member, selectedClientId, onSelectClient, onOpenCoiProfile, originBack, onOpenReceipt, onOpenLiaison }) {
+export default function CoiClients({ member, members, selectedClientId, onSelectClient, onOpenCoiProfile, originBack, onOpenReceipt, onOpenLiaison, onOpenClient }) {
   const [clients, setClients] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -116,6 +119,8 @@ export default function CoiClients({ member, selectedClientId, onSelectClient, o
 
   if (selected) {
     const name = fullName(selected)
+    const canMove = !!getSession()?.is_superadmin && !!onOpenClient
+    const profileOptions = canMove ? [...PROFILE_TAB_OPTIONS, MOVE_TAB] : PROFILE_TAB_OPTIONS
     const status = statusOf(selected)
     const paymentOpen = featureTab === 'client_payments' && selectedPaymentId != null
     return (
@@ -148,8 +153,8 @@ export default function CoiClients({ member, selectedClientId, onSelectClient, o
         <div style={{ display: 'flex', borderBottom: '1px solid var(--wig-border)', marginBottom: '24px', flexWrap: 'wrap', position: 'relative', zIndex: 50 }}>
           <FeatureTabDropdown
             label="Profile"
-            isActive={PROFILE_TAB_OPTIONS.map(o => o.key).includes(featureTab)}
-            options={PROFILE_TAB_OPTIONS}
+            isActive={profileOptions.map(o => o.key).includes(featureTab)}
+            options={profileOptions}
             onSelect={selectFeatureTab}
           />
           <button onClick={() => selectFeatureTab('client_payments')}
@@ -165,9 +170,12 @@ export default function CoiClients({ member, selectedClientId, onSelectClient, o
         </div>
         </>
         )}
-        {featureTab === 'client_profile' && <ClientProfile client={selected} member={member} onOpenCoiProfile={onOpenCoiProfile} onOpenLiaison={onOpenLiaison} />}
+        {(featureTab === 'client_profile' || (featureTab === 'client_move' && !canMove)) && <ClientProfile client={selected} member={member} onOpenCoiProfile={onOpenCoiProfile} onOpenLiaison={onOpenLiaison} />}
         {featureTab === 'client_edit' && <ClientEdit key={selected.id} client={selected} onDataChange={load} />}
         {featureTab === 'client_settings' && <ClientSettings client={selected} onDeleted={handleDeleted} />}
+        {featureTab === 'client_move' && canMove && (
+          <MoveClientCard key={selected.id} client={selected} member={member} members={members} onMoved={(res) => onOpenClient(res.member_number, res.client_id)} />
+        )}
         {featureTab === 'client_vault' && <ClientVault client={selected} />}
         {featureTab === 'client_payments' && (
           <ClientPayments

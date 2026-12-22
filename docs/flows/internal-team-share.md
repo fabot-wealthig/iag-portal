@@ -396,6 +396,13 @@ stand-in when it had an advisor, both noticed after the client paid.
   Winfree's Implementation Fee, Advisor Jack Olson / IS Carson Cunningham, totals unchanged. **Untested:** a non-superadmin's
   403, a share paid or reported (refusal), a Stripe-paid person handed a share that was `held` / `failed`, the race undo.
 
+## Moving a client to another COI (2026-12-22, migration 130)
+
+A client's move to another COI re-splits each cleared payment, and the team's shares with it: recalculated off the new
+Net Profit Pool at today's rates and leads, the COI manager's (or curator's) following the NEW COI's manager, a staff COI's
+added or removed, a share whose role goes away voided "reassigned" (a sandbox payment's too, v157). Refused while any team
+share is paid, being paid, on a payroll report or set by hand. `client-payment-request.md` *Moving a client to another COI*.
+
 ## Not built yet
 
 - Nothing. The cleanup migration 76 (`20261007180000_drop_unread_columns.sql`) dropped `members.coi_manager`,

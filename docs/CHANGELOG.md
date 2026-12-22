@@ -8,6 +8,32 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-22 — Move to another COI (a client and its payments, re-split)
+
+Backend v156–v157 (`actions/clients/move-coi.ts`, `router/dispatch.ts`, `utils/payout-events.ts`), migration 130
+(`20261222150000_move_client_coi`), frontend `MoveClientCard.jsx`, `CoiClients.jsx`, `CoiSearch.jsx`, `pages/Portal.jsx`,
+`lib/payoutText.js`.
+
+- **Why:** Brittany (IAG) asked to make COI reassignments herself instead of emailing Jake for a data fix: Amal and Mahmoud
+  Arafa (Tax Hive → IAG, Implementation Fees paid), Brent Mowinski (Taggert Kelly's TMK Trillium → IAG, a LEOS paid) and Anas
+  Obeid (Brent Mowinski's Tadricks Tax → Robert Dorcey, Elite Tax & Financial, an Implementation Fee paid).
+- **What:** the client's **Profile ▾ → Move to another COI** (superadmin): a preview of every payment's COI share, Net Profit
+  Pool and team total before and after, then the move. Cleared payments are re-split as if they had cleared under the new COI
+  (team shares at today's rates, the COI manager's following the new COI); the whole move is refused while anything has gone
+  out. **Merge** (Jake's choice, 2026-12-22): when the same person is already set up under the new COI, the payments move onto
+  that client and the old record is deleted, its number kept registered. One transaction (`public.move_client_coi`).
+  `flows/client-payment-request.md` *Moving a client to another COI*.
+- **Tested:** Claude — the four re-splits with the real code (Amal $0 → $1,600 Kept by IAG, NPP $4,000 → $2,400; Mahmoud $0 →
+  $2,500, NPP $6,250 → $3,750; Brent $4,291.47 → $8,582.94, NPP $17,165.87 → $12,874.40; Anas $2,200 Kept → $1,100 by Stripe,
+  NPP $3,300 → $4,400), the SQL transaction on Amal's merge, rolled back; type gate and build. Backend v156, migration 130,
+  smoke passed (Jake). In sandbox (Claude, in the browser, Jake signed in): a wired $1,000 Implementation Fee moved 99.2.0183-002
+  → 1.2.0180-006 (manager share added, team $93 → $108), then merged into 46.3.0186-002 (Paid Outside, both PDFs copied, old
+  record gone, number kept), refused while "paid outside" was checked off, F5 on the screen. **Found and fixed (v157):** a
+  sandbox share whose role goes away stayed "sandbox payment" void (it counts as if paid), so the COI manager's $15 was not taken
+  off; it is now voided "reassigned" (re-tested; GOTCHA #71). A merge now also fills the merged-into client's missing Advisor and IS.
+  The test data is deleted (payment, both clients); left for Jake: the deleted client's two original PDFs in its vault folder and
+  six move notes on the three test COIs. Smoke passed on v156, not re-run on v157 (only `move_client_coi` changed).
+
 ## 2026-12-22 — Overpayment Reconciliation (an amount withheld from a COI's next payouts)
 
 Backend v155 (`utils/coi-withholding.ts`, `actions/members/coi-withholdings.ts`, `actions/payments/revenue-share.ts`,

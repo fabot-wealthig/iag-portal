@@ -1567,6 +1567,55 @@ once the client presses Pay, so an unpaid request never appears in Stripe and is
 The payment's Details also carry **Stripe customer: Open in Stripe**, a link to the client's
 customer in the Stripe dashboard (`/test/` on a sandbox payment).
 
+## Moving a client to another COI (IAG, Brittany 2026-12-22; migration 130)
+
+A client set up under the wrong COI, or whose COI is no longer one, moves to another COI with every
+payment. Before this each move was a data fix (migration 119, Craig Coombs; Jake then chose a one-off
+over a tool, reversed 2026-12-22 so Brittany can do it herself).
+
+- **Where:** the client's **Profile ▾ → Move to another COI** (`MoveClientCard.jsx`, SUPERADMIN only:
+  the option is hidden from anyone else and `move_client_coi` is `superadminOnly`). Pick the COI (active,
+  same sandbox / live as this one), read the preview, choose a merge if offered, give a reason, confirm.
+  The screen then opens the client under its new COI.
+- **Action:** `move_client_coi` (`actions/clients/move-coi.ts`). Body `client_id`, `to_coi`, `reason`
+  (≤ 500), optional `merge_into`, `preview: true` to write nothing. The preview answers the same shape the
+  move works from: each payment's `kind`, `block`, and `before` / `after` (COI share and %, Net Profit
+  Pool, the team's total, how the COI's share is paid), `merge_candidates` (the new COI's clients with
+  the same last name, same first name first) and `liaison_cleared`.
+- **Each payment:** a CLEARED one is **re-split as if it had cleared under the new COI** — the same
+  `computeWaterfall` / `computeProviderWaterfall`, off the new COI's level, mothership and firm (the
+  ERT split), today's strategy rules — and `rev_paid` set the way clearing sets it (Not Due, Via ERT,
+  Kept by IAG, Paid Outside, Via Team at once; null for a Stripe, check or mothership share, paid on its
+  pay date, which does not change). The team's shares are recalculated off the new Net Profit Pool at
+  today's rates and leads, the COI manager's following the NEW COI's manager (none on IAG's own COI, so
+  that share is voided "reassigned"); a staff COI's share is added or removed the same way. A person
+  keeping the same share keeps its Stripe state. A payout hold placed for the OLD COI follows the new
+  one's (released, or Hold all's). An UNPAID request just follows the client and pays the new COI when
+  it clears; a VOID or REFUNDED one moves as it stands.
+- **Refused, whole move** (preview shows why, the move answers 409): a live payment to a sandbox COI or
+  back; a partial refund; a payment clearing right now or whose team shares are still being written;
+  the COI's share paid, being paid, on a statement, recorded as a check or ACH, the COI emailed, checked
+  off as paid outside or ERT's share checked off, set by hand (Edit a share), or part of it withheld
+  (Overpayment Reconciliation); any team share paid, being paid, on a payroll report or set by hand;
+  a strategy not offered to the new COI's mothership (`client_motherships`); a hard cost that would
+  change and is already paid.
+- **Merge** (`merge_into`, Jake 2026-12-22: the Arafas were already set up under IAG): the payments,
+  their `document_numbers`, bells and the client's notes move onto that client, its Stripe customers
+  are kept (the old ones fill a gap), and the old client is DELETED — its number stays in
+  `client_numbers`, never issued again. The vault PDFs are COPIED to the merged client's folder and the
+  payment's paths re-pointed (Storage is not in the transaction; a failed copy is listed on screen and
+  logged, the originals stay in the old folder like any deleted client's). Without a merge the client
+  keeps its record and takes the next number under the new COI; a liaison who does not work with the
+  new COI comes off.
+- **Invoices and receipts already issued keep the number printed on them** (as migration 119).
+- **One transaction:** `public.move_client_coi(jsonb)` (migration 130, INVOKER, `search_path` pinned,
+  service role only) re-reads the client, every payment and every team share under a row lock and
+  raises if anything differs from what the plan was worked out from (another payment raised, a share
+  paid, a hold placed) — the screen says to reload. It writes the payments, the shares, the client, a
+  `coi_moved` line on each payment's payout history (`lib/payoutText.js`: "Client moved from … to …",
+  the COI's share before and after; team figures left off) and three notes: the client and both COIs.
+- **Untested:** see the hub's OWED.
+
 ## Where the pieces live
 
 | Piece | File |
