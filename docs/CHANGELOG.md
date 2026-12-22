@@ -27,7 +27,8 @@ Backend v155 (`utils/coi-withholding.ts`, `actions/members/coi-withholdings.ts`,
 - **Tested:** Claude — the SQL functions with 20 payouts at once ($950.00 withheld of $950.00), 35 checks of the real payout code
   on a throwaway database with a fake Stripe, every screen on that copy. Jake — smoke on v155 (25 loaders); in sandbox $500
   withheld over two payments (all of the first, $100 of the second), $150 off a recorded check, and one statement for the three:
-  $1,200.00 earned, $650.00 withheld, $550.00 net.
+  $1,200.00 earned, $650.00 withheld, $550.00 net (email and PDF); a $50
+  entry cancelled.
 
 ## 2026-12-21 — OG Planning Fee renamed Consulting Fee
 
