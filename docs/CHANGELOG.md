@@ -8,6 +8,25 @@ One change = one entry = one squashed commit on `main`. A change may span severa
 gets exactly one entry. Superseded facts move here out of `docs/SESSION_REFERENCE.md` when the hub
 is updated, so the hub only ever holds current state.
 
+## 2026-12-22 — Move to another COI (a client and its payments, re-split)
+
+Backend `actions/clients/move-coi.ts`, `router/dispatch.ts`, `utils/payout-events.ts`, migration 130
+(`20261222150000_move_client_coi`), frontend `MoveClientCard.jsx`, `CoiClients.jsx`, `CoiSearch.jsx`, `pages/Portal.jsx`,
+`lib/payoutText.js`.
+
+- **Why:** Brittany (IAG) asked to make COI reassignments herself instead of emailing Jake for a data fix: Amal and Mahmoud
+  Arafa (Tax Hive → IAG, Implementation Fees paid), Brent Mowinski (Taggert Kelly's TMK Trillium → IAG, a LEOS paid) and Anas
+  Obeid (Brent Mowinski's Tadricks Tax → Robert Dorcey, Elite Tax & Financial, an Implementation Fee paid).
+- **What:** the client's **Profile ▾ → Move to another COI** (superadmin): a preview of every payment's COI share, Net Profit
+  Pool and team total before and after, then the move. Cleared payments are re-split as if they had cleared under the new COI
+  (team shares at today's rates, the COI manager's following the new COI); the whole move is refused while anything has gone
+  out. **Merge** (Jake's choice, 2026-12-22): when the same person is already set up under the new COI, the payments move onto
+  that client and the old record is deleted, its number kept registered. One transaction (`public.move_client_coi`).
+  `flows/client-payment-request.md` *Moving a client to another COI*.
+- **Tested:** Claude — the four re-splits with the real code (Amal $0 → $1,600 Kept by IAG, NPP $4,000 → $2,400; Mahmoud $0 →
+  $2,500, NPP $6,250 → $3,750; Brent $4,291.47 → $8,582.94, NPP $17,165.87 → $12,874.40; Anas $2,200 Kept → $1,100 by Stripe,
+  NPP $3,300 → $4,400), the SQL transaction on Amal's merge, rolled back; type gate and build.
+
 ## 2026-12-22 — Overpayment Reconciliation (an amount withheld from a COI's next payouts)
 
 Backend v155 (`utils/coi-withholding.ts`, `actions/members/coi-withholdings.ts`, `actions/payments/revenue-share.ts`,
