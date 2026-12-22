@@ -8,7 +8,7 @@ import { ClientOverviewSkeleton } from './shared/Skeleton'
 import CoiName, { coiLine } from './shared/CoiName'
 import { FeeLineList } from './shared/FeeLinesField'
 import { sandboxTagStyle } from '../lib/stripeMode'
-import { moneyText, payDateShort, PAYOUT_BLUE, PAYOUT_ORANGE } from '../lib/payoutText'
+import { lessWithheld, moneyText, payDateShort, PAYOUT_BLUE, PAYOUT_ORANGE, WITHHOLDING_NAME } from '../lib/payoutText'
 import { buttonStyle, errorTextStyle, inputStyle as fieldStyle, okTextStyle, primaryButtonStyle, withBusy } from './shared/actionStyles'
 
 // Accounting → Paid by Hand — everything owed to somebody the portal does not pay
@@ -47,6 +47,12 @@ const forText = (r) => r.items.map(i => i.label).join(', ')
 // A COI's check or ACH is RECORDED (with its number); everything else is checked off.
 const CHECK_STEP = 'rev_share'
 const needsCheck = (r) => r.items.some(i => i.step === CHECK_STEP)
+// What a COI owes back (Overpayment Reconciliation) comes off the check or ACH they
+// are sent: the COI's whole balance, so it is taken once across the payments given.
+const withheldFrom = (rows) => {
+  const checks = rows.filter(needsCheck)
+  return checks.length ? Math.min(Number(checks[0].withhold_balance) || 0, totalOf(checks)) : 0
+}
 const pickKey = (r) => `${bandKey(r)}|${r.payment_id}`
 const paymentsText = (n) => `${n} ${n === 1 ? 'payment' : 'payments'}`
 
@@ -90,6 +96,11 @@ export function bandCsv(band) {
     ]),
     ['Total', '', '', '', '', ...labels.map(l => money(band.rows.reduce((s, r) => s + cents(ofLabel(r, l)), 0) / 100)), money(totalOf(band.rows))],
   ]
+  const withheld = withheldFrom(band.rows)
+  if (withheld > 0) {
+    const last = (label, n) => [label, '', '', '', '', ...labels.map(() => ''), money(n)]
+    lines.push(last(WITHHOLDING_NAME, -withheld), last('Amount to pay', lessWithheld(totalOf(band.rows), withheld)))
+  }
   return lines.map(l => l.join(',')).join('\r\n')
 }
 
@@ -149,7 +160,11 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
     for (let i = 0; i < jobs.length; i++) {
       setRun({ band, done: i, total: jobs.length })
       try {
-        await callApi(jobs[i].action, jobs[i].payload)
+        const { action, payload } = jobs[i]
+        // Worked out as the run goes: a refused one must not use up what the next withholds.
+        const sent = typeof payload === 'function' ? payload() : payload
+        await callApi(action, sent)
+        jobs[i].onDone?.(sent)
         done.push(jobs[i])
       } catch (err) {
         // One line per payment, however many of its steps were refused.
@@ -163,8 +178,15 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
   }
 
   function settle(band, rows, check) {
+    let left = withheldFrom(rows)
+    const checkJob = (row) => ({
+      row,
+      action: 'record_check_payment',
+      payload: () => ({ payment_id: row.payment_id, paid_by: check.paidBy, check_number: check.number || undefined, paid_on: check.paidOn || undefined, withheld: Math.min(left, amountOf(row)) }),
+      onDone: (sent) => { left = lessWithheld(left, sent.withheld) },
+    })
     const jobs = rows.flatMap(row => row.items.map(i => i.step === CHECK_STEP
-      ? { row, action: 'record_check_payment', payload: { payment_id: row.payment_id, paid_by: check.paidBy, check_number: check.number || undefined, paid_on: check.paidOn || undefined } }
+      ? checkJob(row)
       : { row, action: 'update_payment_step', payload: { payment_id: row.payment_id, step: i.step, done: true } }))
     return runWrites(band.key, jobs, (done) => {
       const n = new Set(done.map(j => j.row.payment_id)).size
@@ -315,6 +337,7 @@ export default function PaidByHandPanel({ onSelectSection, onOpenCoi, onOpenClie
 // Who is owed, how many payments, the total, and the list to send them.
 function Band({ band, filtered, open, onToggle, picked, busy, run, onPickAll, onSettle }) {
   const all = picked.length === band.rows.length
+  const withheld = withheldFrom(band.rows)
   return (
     <>
     <tr>
@@ -331,7 +354,10 @@ function Band({ band, filtered, open, onToggle, picked, busy, run, onPickAll, on
           <span style={{ fontSize: '12px', color: 'var(--wig-muted)' }}>
             {band.rows.some(needsCheck) ? 'Check or ACH · ' : ''}{paymentsText(band.rows.length)}
           </span>
-          <span style={{ marginLeft: 'auto', fontSize: '15px', fontWeight: 800, color: PAYOUT_ORANGE, fontVariantNumeric: 'tabular-nums' }}>${moneyText(totalOf(band.rows))}</span>
+          <span style={{ marginLeft: 'auto', fontSize: '15px', fontWeight: 800, color: PAYOUT_ORANGE, fontVariantNumeric: 'tabular-nums' }}>
+            {withheld > 0 && <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--wig-muted)', marginRight: '10px' }}>${moneyText(totalOf(band.rows))} less ${moneyText(withheld)} {WITHHOLDING_NAME}</span>}
+            {withheld > 0 ? 'Pay ' : ''}${moneyText(lessWithheld(totalOf(band.rows), withheld))}
+          </span>
           <button type="button" onClick={() => downloadBand(band, filtered)} title={filtered ? 'Download only the payments showing. Clear the search and filters for the full list.' : `Download what ${band.name} is owed as a spreadsheet`}
             style={{ ...filterPillStyle(false), padding: '6px 12px', fontSize: '12px' }}>
             {filtered ? 'Download filtered list' : 'Download list'}
@@ -364,13 +390,16 @@ function SettleBar({ band, rows, busy, onClear, onSettle }) {
   const [error, setError] = useState('')
   const check = rows.some(needsCheck)
   const held = rows.filter(r => r.hold === 'on_hold').length
-  const what = `${paymentsText(rows.length)}, $${moneyText(totalOf(rows))}`
+  const withheld = withheldFrom(rows)
+  const net = lessWithheld(totalOf(rows), withheld)
+  const less = withheld > 0 ? ` ($${moneyText(totalOf(rows))} less $${moneyText(withheld)} ${WITHHOLDING_NAME})` : ''
+  const what = `${paymentsText(rows.length)}, $${moneyText(net)}${less}`
   // A changed pick is a new question: never confirm an amount nobody has read.
   const pickId = rows.map(r => r.payment_id).join()
   useEffect(() => { setConfirming(false); setError('') }, [pickId])
 
   function ask() {
-    if (check && paidBy === 'check' && !number.trim()) { setError('Enter the check number.'); return }
+    if (check && net > 0 && paidBy === 'check' && !number.trim()) { setError('Enter the check number.'); return }
     setError('')
     setConfirming(true)
   }
@@ -380,7 +409,9 @@ function SettleBar({ band, rows, busy, onClear, onSettle }) {
       {confirming ? (
         <>
           <span style={{ fontWeight: 600 }}>
-            {check
+            {check && !(net > 0)
+              ? `Record ${paymentsText(rows.length)} for ${band.name} as settled with nothing to pay${less}? This cannot be undone.`
+              : check
               ? `Record ${what} as paid to ${band.name} by ${paidBy === 'ach' ? `ACH${number.trim() ? `, reference ${number.trim()}` : ''}` : `check #${number.trim()}`}? This cannot be undone.${held ? ` ${held} on hold will be marked paid too.` : ''}`
               : `Check off ${what}, as paid to ${band.name}? They can't be refunded from the portal while checked off.`}
           </span>
@@ -389,8 +420,8 @@ function SettleBar({ band, rows, busy, onClear, onSettle }) {
         </>
       ) : (
         <>
-          <span style={{ fontWeight: 700 }}>{rows.length} selected · ${moneyText(totalOf(rows))}</span>
-          {check && (
+          <span style={{ fontWeight: 700 }}>{rows.length} selected · {withheld > 0 ? 'pay ' : ''}${moneyText(net)}{less}</span>
+          {check && net > 0 && (
             <>
               <select aria-label="Paid by" value={paidBy} onChange={e => setPaidBy(e.target.value)} style={smallField}>
                 <option value="check">Check</option>

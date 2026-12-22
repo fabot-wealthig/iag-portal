@@ -63,6 +63,14 @@ export function moneyText(v) {
   return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
 }
 
+/** What IAG calls money withheld from a COI who was overpaid before (Brittany, 2026-12-22). */
+export const WITHHOLDING_NAME = 'Overpayment Reconciliation'
+
+/** What a COI is really sent: the share less anything withheld, added in cents. */
+export function lessWithheld(share, withheld) {
+  return (Math.round(Number(share || 0) * 100) - Math.round(Number(withheld || 0) * 100)) / 100
+}
+
 export const TRANSFER_KIND_LABEL = {
   rev_share: 'COI revenue share',
   legal_fee: 'Legal fee',
@@ -125,10 +133,13 @@ export function describePayoutEvent(e, nameOf = (x) => x) {
       return `Moved from ${payDateShort(e.from_date)} to ${payDateLong(e.to_date)} because ${who} changed the payout schedule.`
     case 'refunded':
       return `Refunded by ${who}${e.reason ? `: "${e.reason}"` : ''}. Nothing will be paid out on this payment.`
-    case 'check_recorded':
+    case 'check_recorded': {
+      const held = Number(e.detail?.withheld) > 0 ? ` $${moneyText(e.detail.withheld)} was withheld (${WITHHOLDING_NAME}).` : ''
+      if (held && !(Number(e.detail?.amount) > 0)) return `Settled by ${who} with nothing to pay.${held}`
       return e.detail?.paid_by === 'ach'
-        ? `Paid by ACH${e.detail?.check_number && String(e.detail.check_number).toUpperCase() !== 'ACH' ? `, reference ${e.detail.check_number}` : ''}, sent ${payDateLong(e.to_date)}. Recorded by ${who}.`
-        : `Paid by check #${e.detail?.check_number ?? '—'}, dated ${payDateLong(e.to_date)}. Recorded by ${who}.`
+        ? `Paid by ACH${e.detail?.check_number && String(e.detail.check_number).toUpperCase() !== 'ACH' ? `, reference ${e.detail.check_number}` : ''}, sent ${payDateLong(e.to_date)}. Recorded by ${who}.${held}`
+        : `Paid by check #${e.detail?.check_number ?? '—'}, dated ${payDateLong(e.to_date)}. Recorded by ${who}.${held}`
+    }
     case 'schedule_changed': {
       const n = Number(e.detail?.redated ?? 0)
       return `Payout schedule changed by ${who}. ${n === 0 ? 'No waiting payments changed date.' : `${n} waiting ${n === 1 ? 'payment' : 'payments'} moved to a new date.`}`
@@ -148,7 +159,13 @@ function transferText(e, who) {
   const by = e.actor === 'system' ? 'automatically' : `by ${who}`
   const why = e.reason ? `: ${String(e.reason).replace(/\.$/, '')}` : ''
   switch (d.outcome) {
-    case 'sent': return `${what}${amount} sent${to} ${by}.`
+    case 'sent': {
+      if (!(Number(d.withheld) > 0)) return `${what}${amount} sent${to} ${by}.`
+      const net = lessWithheld(d.amount, d.withheld)
+      return net > 0
+        ? `${what} of $${moneyText(net)} sent${to} ${by}: the $${moneyText(d.amount)} share less $${moneyText(d.withheld)} ${WITHHOLDING_NAME}.`
+        : `${what}${amount} withheld in full (${WITHHOLDING_NAME}). Nothing was sent.`
+    }
     case 'not_sent': return `${what}${amount} not sent: no payout account yet.`
     case 'failed': return `${what}${amount} failed${why}.`
     case 'unconfirmed': return `${what}${amount} never confirmed${why}.`

@@ -5,7 +5,7 @@
 // outstanding is the admin's tick on the step list. The three UNSETTLED ones all
 // mean a share the COI is still owed, which is what makes them retryable and
 // worth an orange line.
-import { payDateLong } from './payoutText'
+import { lessWithheld, payDateLong, WITHHOLDING_NAME } from './payoutText'
 
 export const REV_NOT_DUE = 'Not Due'
 export const REV_VIA_ERT = 'Via ERT'
@@ -43,6 +43,13 @@ export function describeRevShare(res) {
     return { ok: true, text: `Revenue share of $${moneyText(res.share_amount)} is on hold and will not pay until the hold is released.` }
   }
   if (res.rev_paid === 'succeeded') {
+    if (Number(res.withheld) > 0) {
+      const net = lessWithheld(res.share_amount, res.withheld)
+      return {
+        ok: true,
+        text: `${net > 0 ? `$${moneyText(net)} transferred` : 'Nothing transferred'}: the $${moneyText(res.share_amount)} share less $${moneyText(res.withheld)} ${WITHHOLDING_NAME}.${res.to_email ? ` Payout statement ${res.emailed ? 'sent' : 'drafted'} to ${res.to_email}` : ''}`,
+      }
+    }
     return {
       ok: true,
       text: res.to_email

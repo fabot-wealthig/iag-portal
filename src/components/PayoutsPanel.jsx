@@ -10,8 +10,7 @@ import CoiName from './shared/CoiName'
 import WideHoldCard from './shared/WideHoldCard'
 import {
   cadenceText, describePayoutEvent, moneyText, paidByText, payDateLong, payDateShort, relativeDay,
-  PAYOUT_BLUE, PAYOUT_EVENT_LABEL, PAYOUT_GREEN, PAYOUT_ORANGE, PAYOUT_RED, transferKindLabel, whenText,
-} from '../lib/payoutText'
+  PAYOUT_BLUE, PAYOUT_EVENT_LABEL, PAYOUT_GREEN, PAYOUT_ORANGE, PAYOUT_RED, transferKindLabel, whenText, WITHHOLDING_NAME } from '../lib/payoutText'
 
 // Accounting → Payouts — every revenue share and payee fee still owed, grouped
 // by the day it goes out, plus what went out recently and every change to a
@@ -301,7 +300,10 @@ function UpcomingGroup({ title, subtitle, color, lines, onOpen, onOpenClient, on
                   {transferKindLabel(l.kind, l.recipient_type === 'mothership')}
                   <div style={{ fontSize: '11px', color: 'var(--wig-muted)' }}>{l.strategy_name}</div>
                 </td>
-                <td style={{ ...tdStyle, fontWeight: 600 }}>{l.amount == null ? '—' : `$${moneyText(l.amount)}`}</td>
+                <td style={{ ...tdStyle, fontWeight: 600 }}>
+                  {l.amount == null ? '—' : `$${moneyText(l.amount)}`}
+                  {l.withhold_balance > 0 && <div style={{ fontSize: '11px', fontWeight: 600, color: PAYOUT_ORANGE }} title={`Withheld from this COI's next payouts, whichever goes first (${WITHHOLDING_NAME})`}>${moneyText(l.withhold_balance)} to withhold</div>}
+                </td>
                 <td style={tdStyle}>
                   {/* The SAME pill Accounting → Payments and the receipt show. The
                       pay date is the group heading above, so a Scheduled pill here
@@ -376,7 +378,10 @@ function PaidTable({ data, onOpen, onOpenClient, onOpenTeamMember }) {
                 </td>
                 <td style={tdStyle}>{p.recipient_type === 'coi' ? <CoiName firm={p.recipient_company} person={p.recipient_name} /> : p.recipient_type === 'team' ? <NameLink onClick={onOpenTeamMember && p.team_member_id ? () => onOpenTeamMember(p.team_member_id) : undefined} title="Open team member">{p.recipient_name || '—'}</NameLink> : (p.recipient_name || '—')}<div style={{ fontSize: '11px', color: 'var(--wig-muted)' }}>{recipientKind(p)}</div></td>
                 <td style={tdStyle}>{transferKindLabel(p.kind, p.recipient_type === 'mothership')}<div style={{ fontSize: '11px', color: 'var(--wig-muted)' }}>{p.strategy_name}</div></td>
-                <td style={{ ...tdStyle, fontWeight: 600 }}>${moneyText(p.amount)}</td>
+                <td style={{ ...tdStyle, fontWeight: 600 }}>
+                  ${moneyText(p.amount)}
+                  {p.withheld > 0 && <div style={{ fontSize: '11px', fontWeight: 400, color: 'var(--wig-muted)' }} title={WITHHOLDING_NAME}>${moneyText(p.withheld)} withheld</div>}
+                </td>
                 <td style={{ ...tdStyle, whiteSpace: 'normal' }}>
                   {p.check_number && <div style={{ fontSize: '12px', color: 'var(--wig-ink)', fontWeight: 600 }}>{paidByText({ rev_check_number: p.check_number, rev_paid_by: p.paid_by }).replace(/^by /, 'By ')}</div>}
                   {p.early_at
